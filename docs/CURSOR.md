@@ -41,11 +41,11 @@ Only needed if auto-detection fails (Cursor not installed on this machine, signe
 1. Sign in at [cursor.com](https://cursor.com) in your browser.
 2. Open DevTools (`F12`) → **Application** → **Cookies** → `https://cursor.com`.
 3. Copy the value of the `WorkosCursorSessionToken` cookie.
-4. In costats: **Settings → Cursor → Session token** → paste → **Save token**.
+4. In costats, open **Settings → Providers → Cursor**, select **Use a session token instead**, paste the token, and select **Save & test**.
 
 The paste box accepts a bare cookie value, a `WorkosCursorSessionToken=...` pair, or a full
 `Cookie:` header — costats normalizes all three. The token is stored in the Windows
-Credential Vault (`cursor.token`) and validated against the API on save.
+Credential Vault (`cursor.token`) only after it passes a check against the API.
 
 ## Endpoints used
 

@@ -71,6 +71,17 @@ public partial class TokenEditor : UserControl
 
     private async void OnSaveClick(object sender, RoutedEventArgs e) => await SaveAsync();
 
+    private async void OnClearClick(object sender, RoutedEventArgs e)
+    {
+        if (_provider is null || _provider.IsTokenBusy)
+        {
+            return;
+        }
+
+        TokenBox.Clear();
+        await _provider.ClearTokenAsync();
+    }
+
     private async Task SaveAsync()
     {
         if (_provider is null || _provider.IsTokenBusy)

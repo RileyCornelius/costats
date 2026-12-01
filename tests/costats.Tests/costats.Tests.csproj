@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <Compile Include="..\..\src\costats.App\Services\Updates\UpdateOptions.cs" Link="Updates\UpdateOptions.cs" />
+    <Compile Include="..\..\src\costats.App\ViewModels\ProviderStatus.cs" Link="Settings\ProviderStatus.cs" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />

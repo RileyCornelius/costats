@@ -52,11 +52,6 @@ namespace costats.App
             Hide();
         }
 
-        private void OnQuitClick(object sender, RoutedEventArgs e)
-        {
-            System.Windows.Application.Current.Shutdown();
-        }
-
         private void OnSettingsClick(object sender, RoutedEventArgs e)
         {
             _settingsWindow.CenterOnWorkArea();

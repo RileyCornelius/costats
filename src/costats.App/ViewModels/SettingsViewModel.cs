@@ -15,7 +15,6 @@ namespace costats.App.ViewModels;
 
 public sealed partial class SettingsViewModel : ObservableObject, IObserver<PulseState>, IDisposable
 {
-    private const string GuardMessage = "Keep at least one provider on";
     private static readonly TimeSpan GuardDuration = TimeSpan.FromSeconds(2.4);
 
     private readonly ISettingsStore _settingsStore;
@@ -53,11 +52,11 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
 
         Providers =
         [
-            new(this, "claude", "Claude Code", "reads your Claude Code sign-in",
+            new(this, ProviderCatalog.Claude.ProviderId, "Claude Code",
                 settings.ClaudeEnabled, value => _settings.ClaudeEnabled = value),
-            new(this, "codex", "Codex", "reads your Codex sign-in",
+            new(this, ProviderCatalog.Codex.ProviderId, "Codex",
                 settings.CodexEnabled, value => _settings.CodexEnabled = value),
-            new(this, "copilot", "GitHub Copilot", "needs a GitHub token",
+            new(this, ProviderCatalog.Copilot.ProviderId, "GitHub Copilot",
                 settings.CopilotEnabled, value => _settings.CopilotEnabled = value,
                 ProviderConfigKind.RequiredToken,
                 new ProviderTokenSpec(
@@ -69,7 +68,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
                         var result = await copilotFetcher.FetchAsync(token, ct);
                         return result.Status == CopilotFetchStatus.Success ? null : result.StatusSummary;
                     })),
-            new(this, "cursor", "Cursor", "detects your Cursor sign-in",
+            new(this, ProviderCatalog.Cursor.ProviderId, "Cursor",
                 settings.CursorEnabled, value => _settings.CursorEnabled = value,
                 ProviderConfigKind.OptionalToken,
                 new ProviderTokenSpec(
@@ -81,14 +80,14 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
                         var result = await cursorFetcher.FetchAsync(token, ct);
                         return result.Status == CursorFetchStatus.Success ? null : result.StatusSummary;
                     })),
-            new(this, "antigravity", "Antigravity", "reads the app or agy CLI",
+            new(this, ProviderCatalog.Antigravity.ProviderId, "Antigravity",
                 settings.AntigravityEnabled, value => _settings.AntigravityEnabled = value),
         ];
 
         UpdateEnabledProviderCount();
         foreach (var provider in Providers)
         {
-            UpdateStatus(provider);
+            provider.UpdateStatus();
         }
 
         _ = LoadTokensAsync();
@@ -241,17 +240,17 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
         provider.IsTokenBusy = true;
         try
         {
+            // Only a working token is stored, so a typo stays in the box to fix and never replaces a good token.
+            var failure = await spec.Validate(token, CancellationToken.None);
+            if (failure is not null)
+            {
+                provider.SetTokenMessage($"Not saved: {failure}", TokenMessageKind.Warn);
+                return false;
+            }
+
             await _credentialVault.SaveAsync(spec.CredentialKey, token, CancellationToken.None);
             provider.HasToken = true;
-            var failure = await spec.Validate(token, CancellationToken.None);
-            if (failure is null)
-            {
-                provider.SetTokenMessage("Token saved and verified.", TokenMessageKind.Ok);
-            }
-            else
-            {
-                provider.SetTokenMessage(failure, TokenMessageKind.Warn);
-            }
+            provider.SetTokenMessage("Token saved and verified.", TokenMessageKind.Ok);
         }
         catch (Exception ex)
         {
@@ -299,7 +298,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
         }
         else
         {
-            UpdateStatus(provider);
+            provider.UpdateStatus();
         }
     }
 
@@ -327,14 +326,14 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
                 provider.IsExpanded = true;
             }
 
-            UpdateStatus(provider);
+            provider.UpdateStatus();
         }
     }
 
     private async Task RefreshProviderAsync(ProviderSettingItemViewModel provider)
     {
         provider.PendingRefreshes++;
-        UpdateStatus(provider);
+        provider.UpdateStatus();
         try
         {
             await _pulseOrchestrator.RefreshProviderAsync(provider.Id, CancellationToken.None, waitIfBusy: true);
@@ -346,7 +345,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
         finally
         {
             provider.PendingRefreshes--;
-            UpdateStatus(provider);
+            provider.UpdateStatus();
         }
     }
 
@@ -354,35 +353,16 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
     {
         var version = ++provider.GuardVersion;
         provider.IsShowingGuard = true;
-        UpdateStatus(provider);
+        provider.UpdateStatus();
         await Task.Delay(GuardDuration);
         if (provider.GuardVersion == version)
         {
             provider.IsShowingGuard = false;
-            UpdateStatus(provider);
+            provider.UpdateStatus();
         }
     }
 
     private void UpdateEnabledProviderCount() => EnabledProviderCount = Providers.Count(p => p.IsEnabled);
-
-    private static void UpdateStatus(ProviderSettingItemViewModel provider)
-    {
-        var reading = provider.LastReading;
-        var (kind, text) = provider switch
-        {
-            { IsShowingGuard: true } => (ProviderStatusKind.Warn, GuardMessage),
-            { IsEnabled: false } => (ProviderStatusKind.Off, $"Off · {provider.OffHint}"),
-            { ConfigKind: ProviderConfigKind.RequiredToken, HasToken: false } => (ProviderStatusKind.Warn, "Token required"),
-            { PendingRefreshes: > 0 } => (ProviderStatusKind.Busy, "Checking…"),
-            _ when reading is null => (ProviderStatusKind.Busy, "Checking…"),
-            _ when reading.Alert == ReadingAlert.SignInRequired => (ProviderStatusKind.Warn, reading.StatusSummary ?? "Sign-in expired"),
-            _ when reading.Usage is null => (ProviderStatusKind.Warn, reading.StatusSummary ?? "No usage data yet"),
-            _ when string.IsNullOrWhiteSpace(reading.Identity?.Plan) => (ProviderStatusKind.Ok, "Connected"),
-            _ => (ProviderStatusKind.Ok, $"Connected · {reading.Identity!.Plan}"),
-        };
-
-        provider.SetStatus(kind, text);
-    }
 
     public void OnNext(PulseState value)
     {
@@ -393,7 +373,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
                 if (value.Providers.TryGetValue(provider.Id, out var reading))
                 {
                     provider.LastReading = reading;
-                    UpdateStatus(provider);
+                    provider.UpdateStatus();
                 }
             }
         });
@@ -407,7 +387,13 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
     {
     }
 
-    public void Dispose() => _pulseSubscription.Dispose();
+    public void Dispose()
+    {
+        _pulseSubscription.Dispose();
+        _updateCheckCts?.Cancel();
+        _updateCheckCts?.Dispose();
+        _updateCheckCts = null;
+    }
 
     [RelayCommand]
     private async Task CheckForUpdatesAsync()
@@ -524,7 +510,14 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
 
     private async Task SaveSettingsAsync()
     {
-        await _settingsStore.SaveAsync(_settings, CancellationToken.None);
+        try
+        {
+            await _settingsStore.SaveAsync(_settings, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Warning(ex, "Settings save failed");
+        }
     }
 }
 

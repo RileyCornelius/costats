@@ -4,6 +4,8 @@ namespace costats.Application.Pulse;
 
 /// <summary>
 /// Fans pulse states out to observers and replays the latest state to each new subscriber.
+/// Replay and publishes are delivered under one lock, so every observer sees states in publish order.
+/// Observers must return quickly from <see cref="IObserver{T}.OnNext"/> (e.g. by dispatching the work).
 /// </summary>
 public sealed class PulseBroadcaster : IObservable<PulseState>
 {
@@ -18,16 +20,13 @@ public sealed class PulseBroadcaster : IObservable<PulseState>
             throw new ArgumentNullException(nameof(observer));
         }
 
-        PulseState? latest;
         lock (_gate)
         {
             _observers.Add(observer);
-            latest = _latest;
-        }
-
-        if (latest is not null)
-        {
-            observer.OnNext(latest);
+            if (_latest is not null)
+            {
+                observer.OnNext(_latest);
+            }
         }
 
         return new Subscription(this, observer);
@@ -35,16 +34,13 @@ public sealed class PulseBroadcaster : IObservable<PulseState>
 
     public void Publish(PulseState state)
     {
-        IObserver<PulseState>[] observers;
         lock (_gate)
         {
             _latest = state;
-            observers = _observers.ToArray();
-        }
-
-        foreach (var observer in observers)
-        {
-            observer.OnNext(state);
+            foreach (var observer in _observers.ToArray())
+            {
+                observer.OnNext(state);
+            }
         }
     }
 

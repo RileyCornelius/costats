@@ -36,28 +36,32 @@ Common settings:
 - `RefreshMinutes` (default 5)
 - `Hotkey` (default `Ctrl+Alt+U`)
 - `StartAtLogin` (true/false)
-- `CopilotEnabled` (true/false)
-- `CursorEnabled` (true/false)
-- `AntigravityEnabled` (true/false)
+- `ClaudeEnabled` (true/false, default true)
+- `CodexEnabled` (true/false, default true)
+- `CopilotEnabled` (true/false, default false)
+- `CursorEnabled` (true/false, default false)
+- `AntigravityEnabled` (true/false, default false)
+
+At least one provider stays enabled. Turn providers on or off in **Settings → Providers**.
 
 ## GitHub Copilot
 1. Create a **classic** GitHub personal access token with the **`copilot`** and **`read:user`** scopes.
-2. Open Settings → Copilot, enable the provider, and paste the token.
+2. Open **Settings → Providers**, turn on **GitHub Copilot**, paste the token, and select **Save & test**.
 3. Tokens are stored in Windows Credential Manager (not in `settings.json`).
 4. This relies on an unofficial GitHub endpoint and may break without notice.
 
 More details in [docs/COPILOT.md](docs/COPILOT.md).
 
 ## Cursor
-1. Open Settings → Cursor and enable the provider.
+1. Open **Settings → Providers** and turn on **Cursor**.
 2. If Cursor is installed and signed in on this machine, the session token is detected automatically from Cursor's local state database — no setup needed.
-3. Otherwise, paste the `WorkosCursorSessionToken` cookie from cursor.com into Settings → Cursor. Tokens are stored in Windows Credential Manager.
+3. Otherwise, paste the `WorkosCursorSessionToken` cookie from cursor.com into **Settings → Providers → Cursor → Use a session token instead**, then select **Save & test**. Tokens are stored in Windows Credential Manager.
 4. This relies on unofficial cursor.com web endpoints and may break without notice.
 
 Setup and troubleshooting details in [docs/CURSOR.md](docs/CURSOR.md).
 
 ## Antigravity
-1. Open Settings → Antigravity and enable the provider.
+1. Open **Settings → Providers** and turn on **Antigravity**.
 2. Either sign in to the `agy` CLI once (run `agy` in a terminal), or keep the Antigravity desktop app or IDE running. The CLI alone is enough, including when T3 Code drives it: costats runs `agy -p /usage` at most every 4 minutes. If you signed in only through T3 Code, sign in to the standalone `agy` once too.
 3. The tab shows the Gemini subscription's 5-hour and weekly limits.
 4. When neither source answers, the tab keeps the last reading and marks it as stale.

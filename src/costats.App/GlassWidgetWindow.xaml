@@ -152,7 +152,7 @@
                              IsChecked="{Binding SelectedTabIndex, Converter={x:Static local:IndexToBoolConverter.Instance}, ConverterParameter=0}"
                              Visibility="{Binding IsClaudeEnabled, Converter={StaticResource BoolToVisibilityConverter}}"
                              FocusVisualStyle="{StaticResource TabFocusVisualStyle}"
-                             Cursor="Hand" Margin="0,0,6,0">
+                             Cursor="Hand" Margin="3,0">
                     <RadioButton.Template>
                         <ControlTemplate TargetType="RadioButton">
                             <Border x:Name="TabBorder" Background="Transparent" CornerRadius="10" Padding="4,8">
@@ -184,7 +184,7 @@
                              IsChecked="{Binding SelectedTabIndex, Converter={x:Static local:IndexToBoolConverter.Instance}, ConverterParameter=1}"
                              Visibility="{Binding IsCodexEnabled, Converter={StaticResource BoolToVisibilityConverter}}"
                              FocusVisualStyle="{StaticResource TabFocusVisualStyle}"
-                             Cursor="Hand" Margin="6,0,0,0">
+                             Cursor="Hand" Margin="3,0">
                     <RadioButton.Template>
                         <ControlTemplate TargetType="RadioButton">
                             <Border x:Name="TabBorder" Background="Transparent" CornerRadius="10" Padding="4,8">
@@ -215,7 +215,7 @@
                 <RadioButton Grid.Column="2" GroupName="ProviderTabs"
                              IsChecked="{Binding SelectedTabIndex, Converter={x:Static local:IndexToBoolConverter.Instance}, ConverterParameter=2}"
                              FocusVisualStyle="{StaticResource TabFocusVisualStyle}"
-                             Cursor="Hand" Margin="6,0,0,0"
+                             Cursor="Hand" Margin="3,0"
                              Visibility="{Binding IsCopilotEnabled, Converter={StaticResource BoolToVisibilityConverter}}">
                     <RadioButton.Template>
                         <ControlTemplate TargetType="RadioButton">
@@ -250,7 +250,7 @@
                 <RadioButton Grid.Column="3" GroupName="ProviderTabs"
                              IsChecked="{Binding SelectedTabIndex, Converter={x:Static local:IndexToBoolConverter.Instance}, ConverterParameter=3}"
                              FocusVisualStyle="{StaticResource TabFocusVisualStyle}"
-                             Cursor="Hand" Margin="6,0,0,0"
+                             Cursor="Hand" Margin="3,0"
                              Visibility="{Binding IsCursorEnabled, Converter={StaticResource BoolToVisibilityConverter}}">
                     <RadioButton.Template>
                         <ControlTemplate TargetType="RadioButton">
@@ -282,7 +282,7 @@
                 <RadioButton Grid.Column="4" GroupName="ProviderTabs"
                              IsChecked="{Binding SelectedTabIndex, Converter={x:Static local:IndexToBoolConverter.Instance}, ConverterParameter=4}"
                              FocusVisualStyle="{StaticResource TabFocusVisualStyle}"
-                             Cursor="Hand" Margin="6,0,0,0"
+                             Cursor="Hand" Margin="3,0"
                              Visibility="{Binding IsAntigravityEnabled, Converter={StaticResource BoolToVisibilityConverter}}">
                     <RadioButton.Template>
                         <ControlTemplate TargetType="RadioButton">
@@ -621,7 +621,7 @@
                         <Path Data="{StaticResource SettingsIconPath}" Fill="{DynamicResource TextSecondaryBrush}"
                               Stretch="Uniform" Width="14" Height="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Button>
-                                        <Button Command="{Binding RefreshCommand}" Width="28" Height="28" DockPanel.Dock="Right" Margin="0,0,6,0"
+                    <Button Command="{Binding RefreshCommand}" Width="28" Height="28" DockPanel.Dock="Right" Margin="0,0,6,0"
                             Background="Transparent" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1"
                             ToolTip="Refresh now" Padding="0" Cursor="Hand" VerticalAlignment="Center"
                             Focusable="False" IsTabStop="False"

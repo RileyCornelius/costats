@@ -10,5 +10,8 @@ public enum ReadingAlert
     None = 0,
 
     /// <summary>The provider's login is expired/missing and the user must re-authenticate.</summary>
-    SignInRequired = 1
+    SignInRequired = 1,
+
+    /// <summary>The live quota could not be read; the reading carries only cost data or a stale quota.</summary>
+    QuotaUnavailable = 2
 }

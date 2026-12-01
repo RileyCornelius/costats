@@ -162,8 +162,8 @@
 
                             <StackPanel Grid.Column="1" Margin="12,0,10,0" VerticalAlignment="Center">
                                 <TextBlock x:Name="Title" Text="{Binding DisplayName}" Style="{StaticResource RowTitle}" />
-                                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                    <Grid Width="9" Height="9" Margin="0,0,6,0" VerticalAlignment="Center">
+                                <DockPanel Margin="0,2,0,0" LastChildFill="True">
+                                    <Grid DockPanel.Dock="Left" Width="9" Height="9" Margin="0,0,6,0" VerticalAlignment="Center">
                                         <Ellipse Width="7" Height="7">
                                             <Ellipse.Style>
                                                 <Style TargetType="Ellipse">
@@ -193,7 +193,7 @@
                                             </Ellipse.RenderTransform>
                                         </Ellipse>
                                     </Grid>
-                                    <TextBlock Text="{Binding StatusText}" FontSize="11" TextTrimming="CharacterEllipsis" MaxWidth="220">
+                                    <TextBlock Text="{Binding StatusText}" FontSize="11" TextTrimming="CharacterEllipsis">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
@@ -205,7 +205,7 @@
                                             </Style>
                                         </TextBlock.Style>
                                     </TextBlock>
-                                </StackPanel>
+                                </DockPanel>
                             </StackPanel>
 
                             <CheckBox Grid.Column="2"

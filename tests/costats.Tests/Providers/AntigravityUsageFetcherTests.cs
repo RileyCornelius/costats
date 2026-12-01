@@ -161,6 +161,18 @@ public sealed class AntigravityUsageFetcherTests
     }
 
     [Fact]
+    public void BuildReading_FlagsOnlyStaleOrMissingQuotaAsUnavailable()
+    {
+        var now = DateTimeOffset.Parse("2099-11-29T22:00:00Z");
+        var payload = AntigravityUsageFetcher.BuildPayload(SummaryJson, UserStatusJson, now)!;
+        var noQuota = payload with { Buckets = [] };
+
+        Assert.Equal(ReadingAlert.None, AntigravityUsageSource.BuildReading(payload, now, live: true).Alert);
+        Assert.Equal(ReadingAlert.QuotaUnavailable, AntigravityUsageSource.BuildReading(payload, now, live: false).Alert);
+        Assert.Equal(ReadingAlert.QuotaUnavailable, AntigravityUsageSource.BuildReading(noQuota, now, live: true).Alert);
+    }
+
+    [Fact]
     public void BuildReading_CachedReadingTreatsPassedResetsAsRefilled()
     {
         var fetchedAt = DateTimeOffset.Parse("2099-11-30T00:00:00Z");

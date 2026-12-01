@@ -20,7 +20,6 @@
     <SolidColorBrush x:Key="ButtonHoverBrush" Color="#14000000" />
     <SolidColorBrush x:Key="ButtonPressedBrush" Color="#1E000000" />
     <SolidColorBrush x:Key="TabHoverBrush" Color="#25A0A0C0" />
-    <SolidColorBrush x:Key="SummaryBackgroundBrush" Color="#0A6366F1" />
     <SolidColorBrush x:Key="PopupBackgroundBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="PopupBorderBrush" Color="#D5D2E4" />
     <SolidColorBrush x:Key="SelectionBackgroundBrush" Color="#E7E4F5" />
@@ -29,8 +28,6 @@
     <SolidColorBrush x:Key="WarningBrush" Color="#F97316" />
     <SolidColorBrush x:Key="CostTodayAccentBrush" Color="#065F46" />
     <SolidColorBrush x:Key="CostMonthAccentBrush" Color="#3730A3" />
-    <SolidColorBrush x:Key="SessionMetricTextBrush" Color="#B45309" />
-    <SolidColorBrush x:Key="WeeklyMetricTextBrush" Color="#6D28D9" />
     <SolidColorBrush x:Key="CodexChipBackgroundBrush" Color="#1F10B981" />
     <SolidColorBrush x:Key="CodexChipTextBrush" Color="#047857" />
     <SolidColorBrush x:Key="ClaudeChipBackgroundBrush" Color="#1FF97316" />

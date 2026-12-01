@@ -26,7 +26,7 @@ This file captures Copilot-related implementation notes and external references 
   - Placeholder snapshots (e.g. `"premium_interactions": {}`) and partial snapshots missing
     `entitlement` or `remaining` are ignored rather than read as 0/0 or 100% used.
   - Snapshots with `unlimited: true` are kept but skipped when picking display quotas.
-- Token: stored in Windows Credential Manager (`copilot.token`), configured in Settings → Copilot.
+- Token: stored in Windows Credential Manager (`copilot.token`), configured in **Settings → Providers → GitHub Copilot**.
 
 ## Reference: Copilot Premium Usage Monitor
 Repo: https://github.com/Fail-Safe/CopilotPremiumUsageMonitor

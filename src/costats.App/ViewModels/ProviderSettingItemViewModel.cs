@@ -4,14 +4,6 @@ using costats.Core.Pulse;
 
 namespace costats.App.ViewModels;
 
-public enum ProviderStatusKind
-{
-    Off,
-    Busy,
-    Ok,
-    Warn
-}
-
 public enum ProviderConfigKind
 {
     None,
@@ -45,7 +37,6 @@ public sealed partial class ProviderSettingItemViewModel : ObservableObject
         SettingsViewModel owner,
         string id,
         string displayName,
-        string offHint,
         bool isEnabled,
         Action<bool> persistEnabled,
         ProviderConfigKind configKind = ProviderConfigKind.None,
@@ -55,7 +46,6 @@ public sealed partial class ProviderSettingItemViewModel : ObservableObject
         _isEnabled = isEnabled;
         Id = id;
         DisplayName = displayName;
-        OffHint = offHint;
         PersistEnabled = persistEnabled;
         ConfigKind = configKind;
         Token = token;
@@ -65,8 +55,6 @@ public sealed partial class ProviderSettingItemViewModel : ObservableObject
     public string Id { get; }
 
     public string DisplayName { get; }
-
-    public string OffHint { get; }
 
     public ProviderConfigKind ConfigKind { get; }
 
@@ -123,10 +111,15 @@ public sealed partial class ProviderSettingItemViewModel : ObservableObject
 
     internal void RefreshEnabledBinding() => OnPropertyChanged(nameof(IsEnabled));
 
-    internal void SetStatus(ProviderStatusKind kind, string text)
+    internal void UpdateStatus()
     {
-        StatusKind = kind;
-        StatusText = text;
+        (StatusKind, StatusText) = ProviderStatus.Evaluate(
+            IsShowingGuard,
+            IsEnabled,
+            ConfigKind == ProviderConfigKind.RequiredToken,
+            HasToken,
+            PendingRefreshes > 0,
+            LastReading);
     }
 
     internal void SetTokenMessage(string message, TokenMessageKind kind)
@@ -143,8 +136,7 @@ public sealed partial class ProviderSettingItemViewModel : ObservableObject
 
     public Task<bool> SaveTokenAsync(string token) => _owner.SaveTokenAsync(this, token);
 
-    [RelayCommand]
-    private Task ClearTokenAsync() => _owner.ClearTokenAsync(this);
+    public Task ClearTokenAsync() => _owner.ClearTokenAsync(this);
 
     [RelayCommand]
     private void ToggleExpanded()

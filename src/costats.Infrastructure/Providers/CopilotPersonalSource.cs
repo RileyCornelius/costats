@@ -80,7 +80,8 @@ public sealed class CopilotPersonalSource : ISignalSource
                     StatusSummary: result.StatusSummary,
                     CapturedAt: now,
                     Confidence: consumption is null ? ReadingConfidence.Low : ReadingConfidence.Medium,
-                    Source: consumption is null ? ReadingSource.Api : ReadingSource.LocalLog);
+                    Source: consumption is null ? ReadingSource.Api : ReadingSource.LocalLog,
+                    Alert: ReadingAlert.QuotaUnavailable);
             }
 
             var premium = result.Payload.Premium;

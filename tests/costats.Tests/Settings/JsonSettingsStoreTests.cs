@@ -1,0 +1,69 @@
+using costats.Application.Settings;
+using costats.Infrastructure.Settings;
+using Xunit;
+
+namespace costats.Tests.Settings;
+
+public sealed class JsonSettingsStoreTests : IDisposable
+{
+    private readonly string _directory = Path.Combine(Path.GetTempPath(), "costats-tests", Guid.NewGuid().ToString("N"));
+
+    private string SettingsPath => Path.Combine(_directory, "settings.json");
+
+    [Fact]
+    public async Task SaveAsync_ThenLoadAsync_RoundTrips()
+    {
+        var store = new JsonSettingsStore(SettingsPath);
+
+        await store.SaveAsync(new AppSettings { ClaudeEnabled = false, RefreshMinutes = 10 }, CancellationToken.None);
+        var loaded = await store.LoadAsync(CancellationToken.None);
+
+        Assert.False(loaded.ClaudeEnabled);
+        Assert.Equal(10, loaded.RefreshMinutes);
+    }
+
+    [Fact]
+    public async Task SaveAsync_OverlappingCalls_AllSucceedAndLastWins()
+    {
+        var store = new JsonSettingsStore(SettingsPath);
+        var settings = new AppSettings();
+
+        var saves = new List<Task>();
+        for (var minutes = 1; minutes <= 30; minutes++)
+        {
+            settings.RefreshMinutes = minutes;
+            saves.Add(store.SaveAsync(settings, CancellationToken.None));
+        }
+
+        await Task.WhenAll(saves);
+        var loaded = await new JsonSettingsStore(SettingsPath).LoadAsync(CancellationToken.None);
+
+        Assert.Equal(30, loaded.RefreshMinutes);
+        Assert.False(File.Exists(SettingsPath + ".tmp"));
+    }
+
+    [Fact]
+    public async Task SaveAsync_WritesSnapshotTakenAtCallTime()
+    {
+        var store = new JsonSettingsStore(SettingsPath);
+        var settings = new AppSettings { RefreshMinutes = 3 };
+
+        var save = store.SaveAsync(settings, CancellationToken.None);
+        settings.RefreshMinutes = 15;
+        await save;
+
+        var loaded = await store.LoadAsync(CancellationToken.None);
+        Assert.Equal(3, loaded.RefreshMinutes);
+    }
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_directory, recursive: true);
+        }
+        catch (DirectoryNotFoundException)
+        {
+        }
+    }
+}

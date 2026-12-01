@@ -124,7 +124,8 @@ public sealed class AntigravityUsageSource : ISignalSource
                 StatusSummary: "No Antigravity quota data available",
                 CapturedAt: now,
                 Confidence: ReadingConfidence.Low,
-                Source: ReadingSource.Api);
+                Source: ReadingSource.Api,
+                Alert: ReadingAlert.QuotaUnavailable);
         }
 
         var usage = new UsagePulse(
@@ -149,7 +150,8 @@ public sealed class AntigravityUsageSource : ISignalSource
             StatusSummary: statusSummary,
             CapturedAt: payload.FetchedAt,
             Confidence: live ? ReadingConfidence.High : ReadingConfidence.Low,
-            Source: ReadingSource.Api);
+            Source: ReadingSource.Api,
+            Alert: live ? ReadingAlert.None : ReadingAlert.QuotaUnavailable);
     }
 
     /// <summary>
@@ -221,5 +223,6 @@ public sealed class AntigravityUsageSource : ISignalSource
             StatusSummary: summary,
             CapturedAt: now,
             Confidence: ReadingConfidence.Low,
-            Source: ReadingSource.Api);
+            Source: ReadingSource.Api,
+            Alert: ReadingAlert.QuotaUnavailable);
 }

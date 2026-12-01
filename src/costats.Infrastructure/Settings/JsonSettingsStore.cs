@@ -11,14 +11,23 @@ public sealed class JsonSettingsStore : ISettingsStore
         WriteIndented = true
     };
 
+    private readonly SemaphoreSlim _saveGate = new(1, 1);
+    private readonly string _path;
+
     public JsonSettingsStore()
+        : this(GetDefaultSettingsPath())
     {
+    }
+
+    internal JsonSettingsStore(string path)
+    {
+        _path = path;
         _serializerOptions.Converters.Add(new JsonStringEnumConverter());
     }
 
     public async Task<AppSettings> LoadAsync(CancellationToken cancellationToken)
     {
-        var path = GetSettingsPath();
+        var path = _path;
         if (!File.Exists(path))
         {
             return new AppSettings();
@@ -38,17 +47,29 @@ public sealed class JsonSettingsStore : ISettingsStore
         }
     }
 
+    /// <summary>
+    /// Writes a snapshot of <paramref name="settings"/> taken at call time. Saves run one at a time in call
+    /// order, and each replaces the file atomically so a reader never sees a half-written file.
+    /// </summary>
     public async Task SaveAsync(AppSettings settings, CancellationToken cancellationToken)
     {
-        var path = GetSettingsPath();
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var json = JsonSerializer.SerializeToUtf8Bytes(settings, _serializerOptions);
 
-        await using var stream = File.Create(path);
-        await JsonSerializer.SerializeAsync(stream, settings, _serializerOptions, cancellationToken)
-            .ConfigureAwait(false);
+        await _saveGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+            var tempPath = _path + ".tmp";
+            await File.WriteAllBytesAsync(tempPath, json, cancellationToken).ConfigureAwait(false);
+            File.Move(tempPath, _path, overwrite: true);
+        }
+        finally
+        {
+            _saveGate.Release();
+        }
     }
 
-    private static string GetSettingsPath()
+    private static string GetDefaultSettingsPath()
     {
         var basePath = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         return Path.Combine(basePath, "costats", "settings.json");

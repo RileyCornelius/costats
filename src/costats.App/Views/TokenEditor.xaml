@@ -37,7 +37,7 @@
             <Button Content="Clear"
                     Margin="6,0,0,0"
                     Style="{StaticResource SettingsButton}"
-                    Command="{Binding ClearTokenCommand}"
+                    Click="OnClearClick"
                     IsEnabled="{Binding IsTokenBusy, Converter={x:Static local:BoolNegationConverter.Instance}}" />
         </StackPanel>
 

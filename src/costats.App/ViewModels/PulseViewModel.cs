@@ -5,12 +5,19 @@ using CommunityToolkit.Mvvm.Input;
 using costats.Application.Pulse;
 using costats.Application.Settings;
 using costats.Core.Pulse;
+using costats.Infrastructure.Providers;
 
 namespace costats.App.ViewModels;
 
 public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseState>, IDisposable
 {
-    private static readonly string[] TabProviderIds = ["claude", "codex", "copilot", "cursor", "antigravity"];
+    private static readonly string[] TabProviderIds = [
+        ProviderCatalog.Claude.ProviderId,
+        ProviderCatalog.Codex.ProviderId,
+        ProviderCatalog.Copilot.ProviderId,
+        ProviderCatalog.Cursor.ProviderId,
+        ProviderCatalog.Antigravity.ProviderId,
+    ];
 
     private readonly IPulseOrchestrator _orchestrator;
     private readonly AppSettings _settings;

@@ -61,6 +61,7 @@ namespace costats.App
             _singleInstance = new SingleInstanceCoordinator("costats");
             if (!_singleInstance.IsPrimary)
             {
+                Log.Information("Another costats instance is already running; asking it to show the widget, then exiting");
                 _ = Task.Run(async () =>
                 {
                     try
