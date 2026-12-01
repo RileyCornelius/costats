@@ -68,25 +68,20 @@ public sealed class TokscaleParityTests
 
     private static decimal ComputeCost(ModelPricing pricing, TokenLedger ledger)
     {
-        return Tiered(ledger.StandardInput, pricing.InputCostPerToken, pricing.InputCostPerTokenAbove200k)
-            + Tiered(ledger.GeneratedOutput, pricing.OutputCostPerToken, pricing.OutputCostPerTokenAbove200k)
-            + Tiered(ledger.ReasoningOutput, pricing.ReasoningOutputCostPerToken ?? pricing.OutputCostPerToken, pricing.ReasoningOutputCostPerTokenAbove200k ?? pricing.OutputCostPerTokenAbove200k)
-            + Tiered(ledger.CachedInput, pricing.CacheReadInputTokenCost, pricing.CacheReadInputTokenCostAbove200k)
-            + Tiered(ledger.CacheWriteInput, pricing.CacheCreationInputTokenCost, pricing.CacheCreationInputTokenCostAbove200k);
+        var longContext = (long)ledger.StandardInput + ledger.CachedInput + ledger.CacheWriteInput > 200_000;
+        decimal? Rate(decimal? baseRate, decimal? aboveRate) => longContext ? aboveRate ?? baseRate : baseRate;
 
-        static decimal Tiered(int tokens, decimal? baseRate, decimal? aboveRate)
-        {
-            const int tier = 200_000;
-            if (tokens <= 0)
-            {
-                return 0m;
-            }
+        var input = Rate(pricing.InputCostPerToken, pricing.InputCostPerTokenAbove200k);
+        var reasoning = pricing.ReasoningOutputCostPerToken is { } reasoningRate
+            ? Rate(reasoningRate, pricing.ReasoningOutputCostPerTokenAbove200k)
+            : Rate(pricing.OutputCostPerToken, pricing.ReasoningOutputCostPerTokenAbove200k ?? pricing.OutputCostPerTokenAbove200k);
+        var cacheWrite = Rate(pricing.CacheCreationInputTokenCost, pricing.CacheCreationInputTokenCostAbove200k) ?? input;
 
-            var b = baseRate ?? 0m;
-            return tokens <= tier || aboveRate is null
-                ? tokens * b
-                : (tier * b) + ((tokens - tier) * aboveRate.Value);
-        }
+        return ledger.StandardInput * (input ?? 0m)
+            + ledger.GeneratedOutput * (Rate(pricing.OutputCostPerToken, pricing.OutputCostPerTokenAbove200k) ?? 0m)
+            + ledger.ReasoningOutput * (reasoning ?? 0m)
+            + ledger.CachedInput * (Rate(pricing.CacheReadInputTokenCost, pricing.CacheReadInputTokenCostAbove200k) ?? 0m)
+            + ledger.CacheWriteInput * (cacheWrite ?? 0m);
     }
 
     private static async Task<IReadOnlyList<UsageRecord>> LoadRecordsAsync()
@@ -204,6 +199,18 @@ public sealed class TokscaleParityTests
         [JsonPropertyName("cacheCreationInputTokenCost")]
         public decimal? CacheCreationInputTokenCost { get; init; }
 
+        [JsonPropertyName("inputCostPerTokenAbove200k")]
+        public decimal? InputCostPerTokenAbove200k { get; init; }
+
+        [JsonPropertyName("outputCostPerTokenAbove200k")]
+        public decimal? OutputCostPerTokenAbove200k { get; init; }
+
+        [JsonPropertyName("cacheReadInputTokenCostAbove200k")]
+        public decimal? CacheReadInputTokenCostAbove200k { get; init; }
+
+        [JsonPropertyName("cacheCreationInputTokenCostAbove200k")]
+        public decimal? CacheCreationInputTokenCostAbove200k { get; init; }
+
         public ModelPricing ToModelPricing() => new()
         {
             InputCostPerToken = InputCostPerToken,
@@ -211,7 +218,11 @@ public sealed class TokscaleParityTests
             ReasoningOutputCostPerToken = ReasoningOutputCostPerToken,
             ReasoningOutputCostPerTokenAbove200k = ReasoningOutputCostPerTokenAbove200k,
             CacheReadInputTokenCost = CacheReadInputTokenCost,
-            CacheCreationInputTokenCost = CacheCreationInputTokenCost
+            CacheCreationInputTokenCost = CacheCreationInputTokenCost,
+            InputCostPerTokenAbove200k = InputCostPerTokenAbove200k,
+            OutputCostPerTokenAbove200k = OutputCostPerTokenAbove200k,
+            CacheReadInputTokenCostAbove200k = CacheReadInputTokenCostAbove200k,
+            CacheCreationInputTokenCostAbove200k = CacheCreationInputTokenCostAbove200k
         };
     }
 

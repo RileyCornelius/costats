@@ -11,8 +11,8 @@ public sealed record TokenLedger
     public int ReasoningOutput { get; init; }
     public int CacheWriteInput { get; init; } // Claude-specific
 
-    public int TotalConsumed => StandardInput + CachedInput + GeneratedOutput + ReasoningOutput + CacheWriteInput;
-    public int NetInput => StandardInput + CacheWriteInput; // Excludes cache reads
+    public long TotalConsumed => (long)StandardInput + CachedInput + GeneratedOutput + ReasoningOutput + CacheWriteInput;
+    public long NetInput => (long)StandardInput + CacheWriteInput; // Excludes cache reads
 
     public static TokenLedger Empty => new()
     {
@@ -25,12 +25,14 @@ public sealed record TokenLedger
 
     public TokenLedger Combine(TokenLedger other) => new()
     {
-        StandardInput = StandardInput + other.StandardInput,
-        CachedInput = CachedInput + other.CachedInput,
-        GeneratedOutput = GeneratedOutput + other.GeneratedOutput,
-        ReasoningOutput = ReasoningOutput + other.ReasoningOutput,
-        CacheWriteInput = CacheWriteInput + other.CacheWriteInput
+        StandardInput = SaturatingAdd(StandardInput, other.StandardInput),
+        CachedInput = SaturatingAdd(CachedInput, other.CachedInput),
+        GeneratedOutput = SaturatingAdd(GeneratedOutput, other.GeneratedOutput),
+        ReasoningOutput = SaturatingAdd(ReasoningOutput, other.ReasoningOutput),
+        CacheWriteInput = SaturatingAdd(CacheWriteInput, other.CacheWriteInput)
     };
+
+    private static int SaturatingAdd(int a, int b) => (int)Math.Clamp((long)a + b, int.MinValue, int.MaxValue);
 }
 
 /// <summary>

@@ -32,7 +32,7 @@ public sealed class CostComputationTests
     }
 
     [Fact]
-    public void ComputeCost_applies_200k_tier_per_bucket()
+    public void ComputeCost_bills_whole_request_at_long_context_rates_above_200k_prompt()
     {
         var pricing = new ModelPricing
         {
@@ -58,7 +58,59 @@ public sealed class CostComputationTests
 
         var cost = PricingCostCalculator.ComputeCost(pricing, ledger);
 
-        Assert.Equal(5_000_030m, cost);
+        Assert.Equal(200_001m * (2 + 4 + 10 + 6 + 8), cost);
+    }
+
+    [Theory]
+    [InlineData(150_000, 50_000, 0, 150_000 * 1 + 50_000 * 5 + 1_000 * 3)]
+    [InlineData(150_000, 50_000, 1, 150_000 * 2 + 50_000 * 6 + 1 * 8 + 1_000 * 4)]
+    [InlineData(1_000, 200_000, 0, 1_000 * 2 + 200_000 * 6 + 1_000 * 4)]
+    public void ComputeCost_selects_tier_by_total_prompt_including_cache(int input, int cached, int cacheWrite, long expected)
+    {
+        var pricing = new ModelPricing
+        {
+            InputCostPerToken = 1m,
+            InputCostPerTokenAbove200k = 2m,
+            OutputCostPerToken = 3m,
+            OutputCostPerTokenAbove200k = 4m,
+            CacheReadInputTokenCost = 5m,
+            CacheReadInputTokenCostAbove200k = 6m,
+            CacheCreationInputTokenCost = 7m,
+            CacheCreationInputTokenCostAbove200k = 8m
+        };
+        var ledger = new TokenLedger
+        {
+            StandardInput = input,
+            CachedInput = cached,
+            CacheWriteInput = cacheWrite,
+            GeneratedOutput = 1_000
+        };
+
+        Assert.Equal(expected, PricingCostCalculator.ComputeCost(pricing, ledger));
+    }
+
+    [Fact]
+    public void ComputeCost_keeps_an_explicit_reasoning_rate_in_long_context()
+    {
+        var pricing = new ModelPricing
+        {
+            InputCostPerToken = 0m,
+            ReasoningOutputCostPerToken = 3m,
+            OutputCostPerToken = 1m,
+            OutputCostPerTokenAbove200k = 20m
+        };
+        var ledger = new TokenLedger { StandardInput = 200_001, CachedInput = 0, GeneratedOutput = 0, ReasoningOutput = 10 };
+
+        Assert.Equal(30m, PricingCostCalculator.ComputeCost(pricing, ledger));
+    }
+
+    [Fact]
+    public void ComputeCost_bills_cache_writes_at_input_rate_when_no_write_rate_is_listed()
+    {
+        var pricing = new ModelPricing { InputCostPerToken = 2m, CacheReadInputTokenCost = 0.5m };
+        var ledger = new TokenLedger { StandardInput = 0, CachedInput = 0, GeneratedOutput = 0, CacheWriteInput = 10 };
+
+        Assert.Equal(20m, PricingCostCalculator.ComputeCost(pricing, ledger));
     }
 
     [Fact]
@@ -121,6 +173,6 @@ public sealed class CostComputationTests
 
         var cost = PricingCostCalculator.ComputeCost(pricing, ledger);
 
-        Assert.Equal(8m, cost);
+        Assert.Equal(4 * 2m + 8 * 2m, cost);
     }
 }
