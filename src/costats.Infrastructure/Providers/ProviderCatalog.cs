@@ -8,4 +8,5 @@ public static class ProviderCatalog
     public static ProviderProfile Claude { get; } = new("claude", "Claude", "#FF7A00");
     public static ProviderProfile Copilot { get; } = new("copilot", "Copilot", "#6E40C9");
     public static ProviderProfile Cursor { get; } = new("cursor", "Cursor", "#64748B");
+    public static ProviderProfile Antigravity { get; } = new("antigravity", "Antigravity", "#3186FF");
 }

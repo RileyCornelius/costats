@@ -1,6 +1,6 @@
 # costats <img src="src/costats.App/Resources/tray-icon.ico" width="20" height="20" alt="costats icon" />
 
-A lightweight Windows tray app that shows live status, plus token usage and spend, for AI coding providers like Codex and Claude Code, optionally GitHub Copilot and Cursor.
+A lightweight Windows tray app that shows live status, plus token usage and spend, for AI coding providers like Codex and Claude Code, optionally GitHub Copilot, Cursor, and Google Antigravity.
 
 <p align="center">
   <img src="assets/app.png" alt="costats app screenshot" height="420" />
@@ -38,6 +38,7 @@ Common settings:
 - `StartAtLogin` (true/false)
 - `CopilotEnabled` (true/false)
 - `CursorEnabled` (true/false)
+- `AntigravityEnabled` (true/false)
 
 ## GitHub Copilot
 1. Create a **classic** GitHub personal access token with the **`copilot`** and **`read:user`** scopes.
@@ -55,12 +56,22 @@ More details in [docs/COPILOT.md](docs/COPILOT.md).
 
 Setup and troubleshooting details in [docs/CURSOR.md](docs/CURSOR.md).
 
+## Antigravity
+1. Open Settings → Antigravity and enable the provider.
+2. Either sign in to the `agy` CLI once (run `agy` in a terminal), or keep the Antigravity desktop app or IDE running. The CLI alone is enough, including when T3 Code drives it: costats runs `agy -p /usage` at most every 4 minutes. If you signed in only through T3 Code, sign in to the standalone `agy` once too.
+3. The tab shows the Gemini subscription's 5-hour and weekly limits.
+4. When neither source answers, the tab keeps the last reading and marks it as stale.
+5. Both sources are undocumented and may break without notice.
+
+Details in [docs/ANTIGRAVITY.md](docs/ANTIGRAVITY.md).
+
 
 ## Data sources
 - Codex usage: OAuth usage endpoint via `~/.codex/auth.json` (or `CODEX_HOME`), with local logs as a fallback for estimates.
 - Claude usage: OAuth usage endpoint via the Claude Code CLI login in `~/.claude/.credentials.json` (run `claude /login` once), falling back to the Claude desktop app's usage samples in `%APPDATA%\Claude\plan-usage-history.json` and then local logs. By default Costats only reads the CLI's current access token and leaves refreshing to Claude Code, which owns the single-use rotating refresh token. Desktop-only users who never run the CLI can set `COSTATS_CLAUDE_REFRESH=1` to let Costats refresh it near expiry the same way Claude Code does: under Claude Code's own refresh locks (`~/.claude/.oauth_refresh.lock` and `~/.claude.lock`), re-reading the file under the lock, and saving with compare-and-swap. It never logs tokens or stores them anywhere else.
 - Copilot usage: GitHub Copilot usage endpoint via a personal access token stored in Windows Credential Manager, with local Copilot OTEL logs for cost estimates.
 - Cursor usage: cursor.com usage endpoints via the local Cursor session token (auto-detected) or a manually pasted browser cookie.
+- Antigravity usage: the quota summary from the Antigravity app's local language server on `127.0.0.1`, falling back to `agy -p /usage --output-format json`, which uses agy's own sign-in. costats never reads the token. Antigravity cost: token counts from Antigravity's local conversation stores (including T3 Code's agy profile), priced at Google's Gemini API list rates.
 - Token + cost estimates: local JSONL logs from `~/.codex/sessions` and `~/.claude/projects`.
 
 ## Insights Card CLI

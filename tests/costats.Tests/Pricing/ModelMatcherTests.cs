@@ -43,6 +43,20 @@ public sealed class ModelMatcherTests
     }
 
     [Fact]
+    public void Match_finds_gemini_models_in_an_openrouter_catalog()
+    {
+        var catalog = new Dictionary<string, ModelPricing>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["google/gemini-4-neon"] = new() { InputCostPerToken = 0.000003m, LiteLlmProvider = "google" }
+        };
+
+        var match = new ModelMatcher().Match("gemini/gemini-4-neon", catalog);
+
+        Assert.NotNull(match);
+        Assert.Equal("google/gemini-4-neon", match.ModelId);
+    }
+
+    [Fact]
     public void Match_does_not_cross_numeric_model_family_boundaries()
     {
         var catalog = new Dictionary<string, ModelPricing>(StringComparer.OrdinalIgnoreCase)

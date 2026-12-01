@@ -10,6 +10,8 @@ namespace costats.App.ViewModels;
 
 public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseState>, IDisposable
 {
+    internal const int ClaudeTabIndex = 0;
+
     private readonly IPulseOrchestrator _orchestrator;
     private readonly AppSettings _settings;
     private readonly IDisposable _subscription;
@@ -21,6 +23,7 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
         _settings = settings;
         isCopilotEnabled = settings.CopilotEnabled;
         isCursorEnabled = settings.CursorEnabled;
+        isAntigravityEnabled = settings.AntigravityEnabled;
         _displayNames = sources
             .Select(source => source.Profile)
             .GroupBy(profile => profile.ProviderId)
@@ -48,10 +51,13 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
     private ProviderPulseViewModel cursor = new();
 
     [ObservableProperty]
+    private ProviderPulseViewModel antigravity = new();
+
+    [ObservableProperty]
     private string updatedLabel = "Updated never";
 
     [ObservableProperty]
-    private int selectedTabIndex;
+    private int selectedTabIndex = ClaudeTabIndex;
 
     [ObservableProperty]
     private bool isRefreshing = true; // Start true to show spinner on initial load
@@ -64,6 +70,9 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
 
     [ObservableProperty]
     private bool isCursorEnabled;
+
+    [ObservableProperty]
+    private bool isAntigravityEnabled;
 
     [ObservableProperty]
     private string multiccSummary = string.Empty;
@@ -89,13 +98,24 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
     /// <summary>
     /// Returns the currently selected provider based on tab index.
     /// </summary>
-    public ProviderPulseViewModel SelectedProvider => SelectedTabIndex switch
+    public ProviderPulseViewModel SelectedProvider => AvailableTabIndex switch
     {
-        0 => Codex,
-        1 => Claude,
-        2 => IsCopilotEnabled ? Copilot : Codex,
-        3 => IsCursorEnabled ? Cursor : Codex,
-        _ => Codex
+        1 => Codex,
+        2 => Copilot,
+        3 => Cursor,
+        4 => Antigravity,
+        _ => Claude
+    };
+
+    private int AvailableTabIndex => IsTabAvailable(SelectedTabIndex) ? SelectedTabIndex : ClaudeTabIndex;
+
+    private bool IsTabAvailable(int index) => index switch
+    {
+        ClaudeTabIndex or 1 => true,
+        2 => IsCopilotEnabled,
+        3 => IsCursorEnabled,
+        4 => IsAntigravityEnabled,
+        _ => false
     };
 
     /// <summary>
@@ -105,22 +125,20 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
     {
         get
         {
-            if (SelectedTabIndex == 0)
-                return "codex";
-
-            if (SelectedTabIndex == 1)
+            if (SelectedTabIndex == ClaudeTabIndex && IsMulticcActive && ClaudeProfiles.Count > 0)
             {
                 // For multicc, return the first (worst-case) profile's ID for targeted refresh
-                if (IsMulticcActive && ClaudeProfiles.Count > 0)
-                    return ClaudeProfiles[0].ProviderId;
-
-                return "claude";
+                return ClaudeProfiles[0].ProviderId;
             }
 
-            if (SelectedTabIndex == 2)
-                return IsCopilotEnabled ? "copilot" : "codex";
-
-            return IsCursorEnabled ? "cursor" : "codex";
+            return AvailableTabIndex switch
+            {
+                1 => "codex",
+                2 => "copilot",
+                3 => "cursor",
+                4 => "antigravity",
+                _ => "claude"
+            };
         }
     }
 
@@ -174,9 +192,10 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
         {
             IsCopilotEnabled = _settings.CopilotEnabled;
             IsCursorEnabled = _settings.CursorEnabled;
-            if ((SelectedTabIndex == 2 && !IsCopilotEnabled) || (SelectedTabIndex == 3 && !IsCursorEnabled))
+            IsAntigravityEnabled = _settings.AntigravityEnabled;
+            if (!IsTabAvailable(SelectedTabIndex))
             {
-                SelectedTabIndex = 0;
+                SelectedTabIndex = ClaudeTabIndex;
             }
 
             IsRefreshing = value.IsRefreshing;
@@ -191,6 +210,7 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
                 ProviderPulseViewModel? newClaude = null;
                 ProviderPulseViewModel? newCopilot = null;
                 ProviderPulseViewModel? newCursor = null;
+                ProviderPulseViewModel? newAntigravity = null;
 
                 // Aggregate cost/token totals across multicc profiles
                 decimal totalTodayCost = 0;
@@ -215,6 +235,11 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
                         continue;
                     }
 
+                    if (providerId.Equals("antigravity", StringComparison.OrdinalIgnoreCase) && !IsAntigravityEnabled)
+                    {
+                        continue;
+                    }
+
                     newProviders.Add(vm);
 
                     if (providerId.Equals("codex", StringComparison.OrdinalIgnoreCase))
@@ -232,6 +257,10 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
                     else if (providerId.Equals("cursor", StringComparison.OrdinalIgnoreCase))
                     {
                         newCursor = vm;
+                    }
+                    else if (providerId.Equals("antigravity", StringComparison.OrdinalIgnoreCase))
+                    {
+                        newAntigravity = vm;
                     }
                     else if (providerId.StartsWith("claude:", StringComparison.OrdinalIgnoreCase))
                     {
@@ -288,6 +317,7 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
                 if (newClaude is not null) Claude = newClaude;
                 if (newCopilot is not null) Copilot = newCopilot;
                 if (newCursor is not null) Cursor = newCursor;
+                if (newAntigravity is not null) Antigravity = newAntigravity;
                 IsMulticcActive = isMulticc;
                 MulticcSummary = summaryText;
 

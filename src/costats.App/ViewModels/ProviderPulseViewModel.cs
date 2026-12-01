@@ -133,7 +133,7 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
     {
         var vm = new ProviderPulseViewModel
         {
-            ProviderId = reading.Usage?.ProviderId ?? displayNameFallback,
+            ProviderId = reading.Usage?.ProviderId ?? reading.Identity?.ProviderId ?? displayNameFallback,
             DisplayName = displayNameFallback,
             StatusSummary = FormatStatusSummary(reading),
             PlanText = reading.Identity?.Plan ?? string.Empty,
@@ -178,6 +178,11 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
             return;
         }
 
+        if (usage.SessionUsed is null && usage.SessionLimit is null && usage.SessionWindow is null)
+        {
+            return;
+        }
+
         var usedPercent = CalculateUsedPercent(usage.SessionUsed, usage.SessionLimit);
         vm.SessionProgress = usedPercent / 100.0;
         vm.SessionUsageLabel = FormatUsageLabel(usedPercent, usage.SessionUsed, usage.SessionLimit);
@@ -211,7 +216,7 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
     private static void PopulateWeekMetrics(ProviderPulseViewModel vm, ProviderReading reading)
     {
         var usage = reading.Usage;
-        if (usage is null)
+        if (usage is null || (usage.WeekUsed is null && usage.WeekLimit is null && usage.WeekWindow is null))
         {
             return;
         }

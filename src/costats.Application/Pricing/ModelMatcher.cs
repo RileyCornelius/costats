@@ -12,7 +12,8 @@ public sealed partial class ModelMatcher
         "azure/",
         "bedrock/",
         "vertex_ai/",
-        "openrouter/"
+        "openrouter/",
+        "gemini/"
     ];
 
     public ModelMatch? Match(
@@ -66,6 +67,13 @@ public sealed partial class ModelMatcher
         var attempts = new List<string>();
 
         AddAttempt(attempts, normalized);
+
+        // OpenRouter lists Google's models as "google/…" where LiteLLM uses "gemini/…".
+        if (normalized.StartsWith("gemini/", StringComparison.Ordinal))
+        {
+            AddAttempt(attempts, $"google/{normalized["gemini/".Length..]}");
+        }
+
         for (var i = 0; i < attempts.Count; i++)
         {
             foreach (var prefix in ProviderPrefixes)

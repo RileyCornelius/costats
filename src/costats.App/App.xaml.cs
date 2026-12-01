@@ -13,6 +13,7 @@ using costats.Application.Shell;
 using costats.Core.Pulse;
 using costats.Infrastructure.Expense;
 using costats.Infrastructure.Providers;
+using costats.Infrastructure.Providers.Antigravity;
 using costats.Infrastructure.Providers.Cursor;
 using costats.Infrastructure.Pricing;
 using costats.Infrastructure.Pulse;
@@ -271,6 +272,7 @@ namespace costats.App
             services.AddSingleton<ISignalSource, CodexLogSource>();
             services.AddSingleton<ISignalSource, CopilotPersonalSource>();
             services.AddSingleton<ISignalSource, CursorUsageSource>();
+            services.AddSingleton<ISignalSource, AntigravityUsageSource>();
             services.AddSingleton<MulticcConfigReader>();
 
             var discovery = DiscoverMulticcProfiles(settings);
@@ -361,6 +363,14 @@ namespace costats.App
                     services.AddSingleton<CopilotUsageFetcher>();
                     services.AddSingleton<CursorUsageFetcher>();
                     services.AddSingleton<CursorCredentialReader>();
+                    services.AddSingleton<IAntigravityProcessProbe, WindowsAntigravityProcessProbe>();
+                    services.AddSingleton<IAntigravityEndpointSource, AntigravityServerLocator>();
+                    services.AddSingleton<IAgyUsageRunner, AgyUsageRunner>();
+                    services.AddSingleton<AntigravityConversationReader>();
+                    services.AddSingleton(sp => new AntigravityUsageFetcher(
+                        sp.GetRequiredService<IAntigravityEndpointSource>(),
+                        sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<AntigravityUsageFetcher>>(),
+                        sp.GetRequiredService<IAgyUsageRunner>()));
                     AddSignalSources(services, settings);
                     services.AddSingleton<IPulseSnapshotWriter, JsonPulseSnapshotWriter>();
                     services.AddSingleton<IPulseOrchestrator, PulseOrchestrator>();

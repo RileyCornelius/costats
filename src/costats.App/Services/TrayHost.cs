@@ -140,6 +140,7 @@ namespace costats.App.Services
 
             if (!wasVisible)
             {
+                _viewModel.SelectedTabIndex = PulseViewModel.ClaudeTabIndex;
                 _widgetWindow.Show();
             }
 

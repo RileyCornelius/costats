@@ -63,6 +63,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         cursorEnabled = settings.CursorEnabled;
         _ = LoadCursorTokenStatusAsync();
+
+        antigravityEnabled = settings.AntigravityEnabled;
     }
 
     [ObservableProperty]
@@ -127,6 +129,9 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private bool isCursorTokenBusy;
+
+    [ObservableProperty]
+    private bool antigravityEnabled;
 
     public bool IsMulticcAllProfiles => MulticcSelectedProfile is null;
 
@@ -227,6 +232,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnCursorEnabledChanged(bool value)
     {
         _settings.CursorEnabled = value;
+        _ = SaveSettingsAsync();
+        _ = _pulseOrchestrator.RefreshOnceAsync(RefreshTrigger.Silent, CancellationToken.None);
+    }
+
+    partial void OnAntigravityEnabledChanged(bool value)
+    {
+        _settings.AntigravityEnabled = value;
         _ = SaveSettingsAsync();
         _ = _pulseOrchestrator.RefreshOnceAsync(RefreshTrigger.Silent, CancellationToken.None);
     }

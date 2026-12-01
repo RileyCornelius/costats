@@ -1,6 +1,7 @@
 using costats.Application.Pricing;
 using costats.Core.Pulse;
 using costats.Infrastructure.Providers;
+using costats.Infrastructure.Providers.Antigravity;
 
 namespace costats.Infrastructure.Expense;
 
@@ -76,6 +77,20 @@ public sealed class ExpenseAnalyzer
         var windowStart = today.AddDays(-(DefaultWindowDays - 1));
 
         var slices = await CopilotOtelDigestor.DigestAsync(_pricingCatalog, windowStart, today, cancellationToken).ConfigureAwait(false);
+        return BuildDigest(slices, today, DefaultWindowDays);
+    }
+
+    /// <summary>
+    /// Produces a consumption digest for Antigravity from its local conversation stores.
+    /// </summary>
+    public async Task<ConsumptionDigest> AnalyzeAntigravityAsync(
+        IReadOnlyList<AntigravityTokenRecord> records,
+        CancellationToken cancellationToken = default)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var windowStart = today.AddDays(-(DefaultWindowDays - 1));
+
+        var slices = await AntigravityUsageDigestor.DigestAsync(_pricingCatalog, records, windowStart, today, cancellationToken).ConfigureAwait(false);
         return BuildDigest(slices, today, DefaultWindowDays);
     }
 

@@ -33,4 +33,9 @@ public sealed class AppSettings
     /// Whether the Cursor usage provider is enabled.
     /// </summary>
     public bool CursorEnabled { get; set; } = false;
+
+    /// <summary>
+    /// Whether the Antigravity usage provider is enabled.
+    /// </summary>
+    public bool AntigravityEnabled { get; set; } = false;
 }

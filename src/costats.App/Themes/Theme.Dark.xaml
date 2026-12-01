@@ -39,4 +39,6 @@
     <SolidColorBrush x:Key="CopilotChipTextBrush" Color="#C4B5FD" />
     <SolidColorBrush x:Key="CursorChipBackgroundBrush" Color="#3364748B" />
     <SolidColorBrush x:Key="CursorChipTextBrush" Color="#CBD5E1" />
+    <SolidColorBrush x:Key="AntigravityChipBackgroundBrush" Color="#333186FF" />
+    <SolidColorBrush x:Key="AntigravityChipTextBrush" Color="#93C5FD" />
 </ResourceDictionary>
