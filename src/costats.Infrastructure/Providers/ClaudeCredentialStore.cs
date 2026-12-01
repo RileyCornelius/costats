@@ -31,6 +31,9 @@ internal sealed class ClaudeCredentialStore : IClaudeCredentialStore
     private static readonly TimeSpan ReadRetryDelay = TimeSpan.FromMilliseconds(50);
 
     private readonly string _credentialsPath;
+    private readonly object _cacheLock = new();
+    private (DateTime WriteTimeUtc, long Length)? _cachedStamp;
+    private ClaudeCredentials? _cached;
 
     public ClaudeCredentialStore(string? configDir)
     {
@@ -61,13 +64,32 @@ internal sealed class ClaudeCredentialStore : IClaudeCredentialStore
 
             try
             {
-                if (!File.Exists(_credentialsPath))
+                // Stat without opening the file. On Windows an open handle makes Claude Code's
+                // rename-over save fail, so only open it when Claude Code actually changed it.
+                var info = new FileInfo(_credentialsPath);
+                if (!info.Exists)
                 {
                     return null;
                 }
 
-                var json = await File.ReadAllTextAsync(_credentialsPath, cancellationToken).ConfigureAwait(false);
-                return Parse(json);
+                var stamp = (info.LastWriteTimeUtc, info.Length);
+                lock (_cacheLock)
+                {
+                    if (_cachedStamp == stamp)
+                    {
+                        return _cached;
+                    }
+                }
+
+                var json = await ReadSharedAsync(_credentialsPath, cancellationToken).ConfigureAwait(false);
+                var parsed = Parse(json);
+                lock (_cacheLock)
+                {
+                    _cachedStamp = stamp;
+                    _cached = parsed;
+                }
+
+                return parsed;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -92,12 +114,32 @@ internal sealed class ClaudeCredentialStore : IClaudeCredentialStore
         return null;
     }
 
+    /// <summary>
+    /// Reads without blocking other writers. <see cref="File.ReadAllTextAsync(string, CancellationToken)"/>
+    /// opens with FileShare.Read, and on Windows any open handle without write and delete
+    /// sharing makes Claude Code's save of a freshly rotated pair fail with EPERM. Claude Code
+    /// then keeps the new pair only in memory, the file keeps the now-dead refresh token, and
+    /// the next process to refresh gets invalid_grant and wipes the login.
+    /// </summary>
+    internal static async Task<string> ReadSharedAsync(string path, CancellationToken cancellationToken)
+    {
+        await using var stream = new FileStream(
+            path,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete,
+            bufferSize: 4096,
+            FileOptions.Asynchronous);
+        using var reader = new StreamReader(stream);
+        return await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<bool> SaveRefreshedAsync(
         string postedRefreshToken,
         ClaudeRefreshedTokens tokens,
         CancellationToken cancellationToken)
     {
-        var json = await File.ReadAllTextAsync(_credentialsPath, cancellationToken).ConfigureAwait(false);
+        var json = await ReadSharedAsync(_credentialsPath, cancellationToken).ConfigureAwait(false);
         var updated = ApplyRefresh(json, postedRefreshToken, tokens);
         if (updated is null)
         {

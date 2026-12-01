@@ -51,6 +51,57 @@ public sealed class ClaudeTokenRefreshPartsTests
     }
 
     [Fact]
+    public async Task ReadShared_HandleDoesNotBlockClaudeCodeInPlaceWrite()
+    {
+        var dir = Directory.CreateTempSubdirectory("costats-claude-share-").FullName;
+        try
+        {
+            var path = Path.Combine(dir, ".credentials.json");
+            await File.WriteAllTextAsync(path, "old");
+
+            // Hold a handle the way ReadSharedAsync opens it while Claude Code rewrites the file.
+            // File.ReadAllTextAsync's FileShare.Read would make this write fail.
+            await using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                await File.WriteAllTextAsync(path, "new");
+            }
+
+            Assert.Equal("new", await ClaudeCredentialStore.ReadSharedAsync(path, CancellationToken.None));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task LoadAsync_UnchangedFile_IsNotReopened()
+    {
+        var dir = Directory.CreateTempSubdirectory("costats-claude-cache-").FullName;
+        try
+        {
+            var path = Path.Combine(dir, ".credentials.json");
+            await File.WriteAllTextAsync(path, """{ "claudeAiOauth": { "accessToken": "a", "refreshToken": "r" } }""");
+            var store = new ClaudeCredentialStore(dir);
+            Assert.Equal("a", (await store.LoadAsync(CancellationToken.None))!.AccessToken);
+
+            // An exclusive handle makes any open fail; a cached read must not need one.
+            await using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                Assert.Equal("a", (await store.LoadAsync(CancellationToken.None))!.AccessToken);
+            }
+
+            await File.WriteAllTextAsync(path, """{ "claudeAiOauth": { "accessToken": "rotated", "refreshToken": "r2" } }""");
+            File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddSeconds(5));
+            Assert.Equal("rotated", (await store.LoadAsync(CancellationToken.None))!.AccessToken);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task SaveRefreshedAsync_WritesFileAndLeavesNoTempFiles()
     {
         var dir = Directory.CreateTempSubdirectory("costats-claude-store-").FullName;
