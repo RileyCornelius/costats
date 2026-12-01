@@ -1,9 +1,7 @@
-using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
-using System.Windows.Threading;
 using System.Windows.Navigation;
 using costats.App.ViewModels;
 using costats.Application.Shell;
@@ -12,8 +10,6 @@ namespace costats.App
 {
     public partial class GlassWidgetWindow : Window
     {
-        private const double FooterLineHeight = 16;
-
         private readonly IGlassBackdropService _backdropService;
         private readonly SettingsWindow _settingsWindow;
 
@@ -26,10 +22,6 @@ namespace costats.App
             SourceInitialized += OnSourceInitialized;
             MouseLeftButtonDown += OnMouseLeftButtonDown;
             Deactivated += OnDeactivated;
-
-            // Subscribe to ViewModel property changes for dynamic height
-            Height = GetTargetHeight(viewModel);
-            viewModel.PropertyChanged += OnViewModelPropertyChanged;
         }
 
         private void OnSourceInitialized(object? sender, EventArgs e)
@@ -60,46 +52,6 @@ namespace costats.App
             Hide();
         }
 
-        private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
-        {
-            if (e.PropertyName is nameof(PulseViewModel.IsMulticcActive) or
-                nameof(PulseViewModel.SelectedTabIndex) or
-                nameof(PulseViewModel.IsCopilotEnabled) or
-                nameof(PulseViewModel.IsCursorEnabled) or
-                nameof(PulseViewModel.IsAntigravityEnabled))
-            {
-                UpdateWindowHeight();
-            }
-        }
-
-        private void UpdateWindowHeight()
-        {
-            // Defer to Loaded priority so the height change renders in the same frame
-            // as panel visibility changes from MultiDataTrigger bindings.
-            // Without this, the window resizes before panels swap, causing a visible flash.
-            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
-            {
-                var vm = DataContext as PulseViewModel;
-                if (vm is null) return;
-
-                var targetHeight = GetTargetHeight(vm);
-                if (Math.Abs(Height - targetHeight) > 1.0)
-                {
-                    Height = targetHeight;
-                }
-            });
-        }
-
-        private static double GetTargetHeight(PulseViewModel vm)
-        {
-            // The base heights fit a footer listing four providers; each optional provider
-            // beyond that adds one footer line, which would otherwise clip the cost section.
-            var optionalProviders = (vm.IsCopilotEnabled ? 1 : 0) + (vm.IsCursorEnabled ? 1 : 0) + (vm.IsAntigravityEnabled ? 1 : 0);
-            var extraFooterHeight = Math.Max(0, optionalProviders - 2) * FooterLineHeight;
-            var baseHeight = (vm.IsMulticcActive && vm.SelectedTabIndex == PulseViewModel.ClaudeTabIndex) ? 720.0 : 580.0;
-            return baseHeight + extraFooterHeight;
-        }
-
         private void OnQuitClick(object sender, RoutedEventArgs e)
         {
             System.Windows.Application.Current.Shutdown();
@@ -107,9 +59,7 @@ namespace costats.App
 
         private void OnSettingsClick(object sender, RoutedEventArgs e)
         {
-            var workArea = SystemParameters.WorkArea;
-            _settingsWindow.Left = (workArea.Width - _settingsWindow.Width) / 2 + workArea.Left;
-            _settingsWindow.Top = (workArea.Height - _settingsWindow.Height) / 2 + workArea.Top;
+            _settingsWindow.CenterOnWorkArea();
 
             if (!_settingsWindow.IsVisible)
             {

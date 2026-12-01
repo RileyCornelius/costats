@@ -79,39 +79,6 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
     [ObservableProperty]
     private bool hasCostData;
 
-    // Utilization status for traffic-light indicators (multicc stacked view)
-    [ObservableProperty]
-    private string sessionStatusColor = "#10B981"; // Green default
-
-    [ObservableProperty]
-    private string weekStatusColor = "#10B981";
-
-    [ObservableProperty]
-    private string overallStatusText = "OK";
-
-    [ObservableProperty]
-    private string overallStatusColor = "#10B981";
-
-    // Readable percentage text for multi-panel hero numbers (WCAG AA contrast on lavender)
-    [ObservableProperty]
-    private string sessionPercentText = "0%";
-
-    [ObservableProperty]
-    private string weekPercentText = "0%";
-
-    [ObservableProperty]
-    private string sessionPercentColor = "#047857";
-
-    [ObservableProperty]
-    private string weekPercentColor = "#047857";
-
-    // Compact cost line for multicc stacked cards (e.g. "$4.20 today · $82.50 / 30d")
-    [ObservableProperty]
-    private string compactCostText = string.Empty;
-
-    [ObservableProperty]
-    private bool hasCompactCost;
-
     // Token tracking
     [ObservableProperty]
     private string todayTokensText = "--";
@@ -145,13 +112,6 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
         PopulateExtraUsage(vm, reading);
         PopulateCostData(vm, reading);
 
-        // Set overall status based on the higher of session or week utilization
-        var sessionPercent = vm.SessionProgress * 100.0;
-        var weekPercent = vm.WeekProgress * 100.0;
-        var worstPercent = Math.Max(sessionPercent, weekPercent);
-        vm.OverallStatusColor = GetUtilizationColor(worstPercent);
-        vm.OverallStatusText = GetStatusText(worstPercent);
-
         // Legacy fields
         vm.SessionText = FormatUsageRatio(reading.Usage?.SessionUsed, reading.Usage?.SessionLimit);
         vm.WeekText = FormatUsageRatio(reading.Usage?.WeekUsed, reading.Usage?.WeekLimit);
@@ -174,7 +134,6 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
         if (usage.SessionUsed is null && usage.SessionLimit is null && usage.SessionWindow is null && usage.WeekWindow is not null)
         {
             vm.SessionUsageLabel = "No limit";
-            vm.SessionPercentText = "--";
             return;
         }
 
@@ -207,10 +166,6 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
                 vm.SessionPaceOnTop = pace.DeltaPercent < 0; // Behind = pace marker above actual
             }
         }
-
-        vm.SessionStatusColor = GetUtilizationColor(usedPercent);
-        vm.SessionPercentText = $"{(int)Math.Round(usedPercent)}%";
-        vm.SessionPercentColor = GetPercentTextColor(usedPercent);
     }
 
     private static void PopulateWeekMetrics(ProviderPulseViewModel vm, ProviderReading reading)
@@ -245,10 +200,6 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
                 vm.WeekPaceOnTop = pace.DeltaPercent < 0;
             }
         }
-
-        vm.WeekStatusColor = GetUtilizationColor(usedPercent);
-        vm.WeekPercentText = $"{(int)Math.Round(usedPercent)}%";
-        vm.WeekPercentColor = GetPercentTextColor(usedPercent);
     }
 
     private static void PopulateExtraUsage(ProviderPulseViewModel vm, ProviderReading reading)
@@ -302,11 +253,6 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
         vm.MonthCostText = UsageFormatter.FormatCurrency(windowCost);
         vm.MonthTokensText = UsageFormatter.FormatTokenCount(windowTokens);
 
-        // Compact single-line cost for stacked multicc cards
-        var todayFormatted = UsageFormatter.FormatCurrency(todayCost);
-        var monthFormatted = UsageFormatter.FormatCurrency(windowCost);
-        vm.CompactCostText = $"{todayFormatted} today  ·  {monthFormatted} / 30d";
-        vm.HasCompactCost = true;
     }
 
     private static double CalculateUsedPercent(long? used, long? limit)
@@ -375,43 +321,6 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
             ReadingSource.Api => "API",
             ReadingSource.Cli => "CLI",
             _ => "No data"
-        };
-    }
-
-    private static string GetUtilizationColor(double percent)
-    {
-        return percent switch
-        {
-            >= 95 => "#EF4444",  // Red - at/over limit
-            >= 80 => "#F97316",  // Orange - near limit
-            >= 50 => "#F59E0B",  // Amber - moderate
-            _     => "#10B981",  // Green - healthy
-        };
-    }
-
-    private static string GetStatusText(double percent)
-    {
-        return percent switch
-        {
-            >= 95 => "At limit",
-            >= 80 => "Near limit",
-            >= 50 => "Moderate",
-            _     => "OK",
-        };
-    }
-
-    /// <summary>
-    /// Returns WCAG AA-compliant text colors for percentage hero numbers on lavender background.
-    /// Darker variants of the bar colors ensure 4.5:1+ contrast ratio.
-    /// </summary>
-    private static string GetPercentTextColor(double percent)
-    {
-        return percent switch
-        {
-            >= 95 => "#DC2626",  // Red-600 (~6.5:1 on lavender)
-            >= 80 => "#C2410C",  // Orange-700 (~6.0:1)
-            >= 50 => "#B45309",  // Amber-700 (~5.4:1)
-            _     => "#047857",  // Emerald-700 (~4.6:1)
         };
     }
 }

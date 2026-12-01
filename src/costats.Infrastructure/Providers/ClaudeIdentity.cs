@@ -3,8 +3,7 @@ using costats.Core.Pulse;
 namespace costats.Infrastructure.Providers;
 
 /// <summary>
-/// Shared formatting for Claude identity/auth display, used by both the default
-/// <see cref="ClaudeLogSource"/> and the per-profile <see cref="MulticcClaudeLogSource"/>.
+/// Formatting for Claude identity and auth display in <see cref="ClaudeLogSource"/>.
 /// </summary>
 public static class ClaudeIdentity
 {

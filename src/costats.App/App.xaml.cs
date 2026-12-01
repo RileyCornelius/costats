@@ -24,7 +24,6 @@ using costats.Infrastructure.Windows;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using Serilog;
 
 namespace costats.App
@@ -267,57 +266,13 @@ namespace costats.App
             services.AddHostedService<PricingRefreshService>();
         }
 
-        private static void AddSignalSources(IServiceCollection services, AppSettings settings)
+        private static void AddSignalSources(IServiceCollection services)
         {
             services.AddSingleton<ISignalSource, CodexLogSource>();
             services.AddSingleton<ISignalSource, CopilotPersonalSource>();
             services.AddSingleton<ISignalSource, CursorUsageSource>();
             services.AddSingleton<ISignalSource, AntigravityUsageSource>();
-            services.AddSingleton<MulticcConfigReader>();
-
-            var discovery = DiscoverMulticcProfiles(settings);
-            services.AddSingleton<IMulticcDiscovery>(discovery);
-
-            if (!settings.MulticcEnabled || !discovery.IsDetected || discovery.Profiles.Count == 0)
-            {
-                services.AddSingleton<ISignalSource, ClaudeLogSource>();
-                return;
-            }
-
-            if (settings.MulticcSelectedProfile is not null)
-            {
-                var selected = discovery.Profiles.FirstOrDefault(
-                    p => p.Name.Equals(settings.MulticcSelectedProfile, StringComparison.OrdinalIgnoreCase));
-
-                if (selected is not null)
-                {
-                    AddMulticcSource(services, selected);
-                    return;
-                }
-
-                services.AddSingleton<ISignalSource, ClaudeLogSource>();
-                return;
-            }
-
-            foreach (var profile in discovery.Profiles)
-            {
-                AddMulticcSource(services, profile);
-            }
-        }
-
-        private static MulticcDiscoveryService DiscoverMulticcProfiles(AppSettings settings)
-        {
-            var reader = new MulticcConfigReader(NullLogger<MulticcConfigReader>.Instance);
-            return new MulticcDiscoveryService(reader, settings.MulticcConfigPath);
-        }
-
-        private static void AddMulticcSource(IServiceCollection services, MulticcProfile profile)
-        {
-            services.AddSingleton<ISignalSource>(sp =>
-                new MulticcClaudeLogSource(
-                    profile,
-                    sp.GetRequiredService<ExpenseAnalyzer>(),
-                    sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<MulticcClaudeLogSource>>()));
+            services.AddSingleton<ISignalSource, ClaudeLogSource>();
         }
 
         private TrayHost InitializeHost(ISettingsStore settingsStore, AppSettings settings, ThemeService themeService)
@@ -371,7 +326,7 @@ namespace costats.App
                         sp.GetRequiredService<IAntigravityEndpointSource>(),
                         sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<AntigravityUsageFetcher>>(),
                         sp.GetRequiredService<IAgyUsageRunner>()));
-                    AddSignalSources(services, settings);
+                    AddSignalSources(services);
                     services.AddSingleton<IPulseSnapshotWriter, JsonPulseSnapshotWriter>();
                     services.AddSingleton<IPulseOrchestrator, PulseOrchestrator>();
                     services.AddHostedService(sp => (PulseOrchestrator)sp.GetRequiredService<IPulseOrchestrator>());

@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Reflection;
-using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using costats.App.Services;
@@ -11,21 +10,25 @@ using costats.Application.Settings;
 using costats.Core.Pulse;
 using costats.Infrastructure.Providers;
 using costats.Infrastructure.Providers.Cursor;
-using System.Linq;
 
 namespace costats.App.ViewModels;
 
-public sealed partial class SettingsViewModel : ObservableObject
+public sealed partial class SettingsViewModel : ObservableObject, IObserver<PulseState>, IDisposable
 {
+    private const string GuardMessage = "Keep at least one provider on";
+    private static readonly TimeSpan GuardDuration = TimeSpan.FromSeconds(2.4);
+
     private readonly ISettingsStore _settingsStore;
     private readonly AppSettings _settings;
     private readonly IPulseOrchestrator _pulseOrchestrator;
     private readonly ICredentialVault _credentialVault;
-    private readonly CopilotUsageFetcher _copilotFetcher;
-    private readonly CursorUsageFetcher _cursorFetcher;
     private readonly ThemeService _themeService;
     private readonly StartupUpdateCoordinator? _updateCoordinator;
-    private readonly IMulticcDiscovery? _multiccDiscovery;
+    private readonly IDisposable _pulseSubscription;
+    private CancellationTokenSource? _updateCheckCts;
+
+    // Set once a check has found and staged an update; the next button press installs it.
+    private bool _hasStagedUpdate;
 
     public SettingsViewModel(
         ISettingsStore settingsStore,
@@ -35,37 +38,72 @@ public sealed partial class SettingsViewModel : ObservableObject
         ThemeService themeService,
         CopilotUsageFetcher copilotFetcher,
         CursorUsageFetcher cursorFetcher,
-        StartupUpdateCoordinator? updateCoordinator = null,
-        IMulticcDiscovery? multiccDiscovery = null)
+        StartupUpdateCoordinator? updateCoordinator = null)
     {
         _settingsStore = settingsStore;
         _settings = settings;
         _pulseOrchestrator = pulseOrchestrator;
         _credentialVault = credentialVault;
         _themeService = themeService;
-        _copilotFetcher = copilotFetcher;
-        _cursorFetcher = cursorFetcher;
         _updateCoordinator = updateCoordinator;
-        _multiccDiscovery = multiccDiscovery;
 
         appThemeMode = settings.AppThemeMode;
         refreshMinutes = settings.RefreshMinutes;
         startAtLogin = StartupRegistration.IsEnabled();
 
-        multiccDetected = _multiccDiscovery?.IsDetected ?? false;
-        multiccEnabled = settings.MulticcEnabled;
-        multiccSelectedProfile = settings.MulticcSelectedProfile;
-        multiccProfileNames = _multiccDiscovery?.Profiles.Select(p => p.Name).ToList() ?? [];
-        multiccProfileCount = multiccProfileNames.Count;
+        Providers =
+        [
+            new(this, "claude", "Claude Code", "reads your Claude Code sign-in",
+                settings.ClaudeEnabled, value => _settings.ClaudeEnabled = value),
+            new(this, "codex", "Codex", "reads your Codex sign-in",
+                settings.CodexEnabled, value => _settings.CodexEnabled = value),
+            new(this, "copilot", "GitHub Copilot", "needs a GitHub token",
+                settings.CopilotEnabled, value => _settings.CopilotEnabled = value,
+                ProviderConfigKind.RequiredToken,
+                new ProviderTokenSpec(
+                    CredentialKeys.CopilotToken,
+                    "ghp_…",
+                    token => string.IsNullOrWhiteSpace(token) ? null : token.Trim(),
+                    async (token, ct) =>
+                    {
+                        var result = await copilotFetcher.FetchAsync(token, ct);
+                        return result.Status == CopilotFetchStatus.Success ? null : result.StatusSummary;
+                    })),
+            new(this, "cursor", "Cursor", "detects your Cursor sign-in",
+                settings.CursorEnabled, value => _settings.CursorEnabled = value,
+                ProviderConfigKind.OptionalToken,
+                new ProviderTokenSpec(
+                    CredentialKeys.CursorToken,
+                    "WorkosCursorSessionToken",
+                    CursorCredentialReader.NormalizeManualToken,
+                    async (token, ct) =>
+                    {
+                        var result = await cursorFetcher.FetchAsync(token, ct);
+                        return result.Status == CursorFetchStatus.Success ? null : result.StatusSummary;
+                    })),
+            new(this, "antigravity", "Antigravity", "reads the app or agy CLI",
+                settings.AntigravityEnabled, value => _settings.AntigravityEnabled = value),
+        ];
 
-        copilotEnabled = settings.CopilotEnabled;
-        _ = LoadCopilotTokenStatusAsync();
+        UpdateEnabledProviderCount();
+        foreach (var provider in Providers)
+        {
+            UpdateStatus(provider);
+        }
 
-        cursorEnabled = settings.CursorEnabled;
-        _ = LoadCursorTokenStatusAsync();
-
-        antigravityEnabled = settings.AntigravityEnabled;
+        _ = LoadTokensAsync();
+        _pulseSubscription = pulseOrchestrator.PulseStream.Subscribe(this);
     }
+
+    public IReadOnlyList<ProviderSettingItemViewModel> Providers { get; }
+
+    public int ProviderCount => Providers.Count;
+
+    [ObservableProperty]
+    private int enabledProviderCount;
+
+    [ObservableProperty]
+    private int selectedTabIndex;
 
     [ObservableProperty]
     private AppThemeMode appThemeMode;
@@ -84,56 +122,6 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private string updateButtonText = "Check for updates";
-
-    // Set once a check has found and staged an update; the next button press installs it.
-    private bool _hasStagedUpdate;
-
-    [ObservableProperty]
-    private bool multiccDetected;
-
-    [ObservableProperty]
-    private bool multiccEnabled;
-
-    [ObservableProperty]
-    private string? multiccSelectedProfile;
-
-    [ObservableProperty]
-    private IReadOnlyList<string> multiccProfileNames = [];
-
-    [ObservableProperty]
-    private int multiccProfileCount;
-
-    [ObservableProperty]
-    private string multiccRestartMessage = string.Empty;
-
-    [ObservableProperty]
-    private bool copilotEnabled;
-
-    [ObservableProperty]
-    private bool hasCopilotToken;
-
-    [ObservableProperty]
-    private string copilotTokenStatus = string.Empty;
-
-    [ObservableProperty]
-    private bool isCopilotTokenBusy;
-
-    [ObservableProperty]
-    private bool cursorEnabled;
-
-    [ObservableProperty]
-    private bool hasCursorToken;
-
-    [ObservableProperty]
-    private string cursorTokenStatus = string.Empty;
-
-    [ObservableProperty]
-    private bool isCursorTokenBusy;
-
-    [ObservableProperty]
-    private bool antigravityEnabled;
-
-    public bool IsMulticcAllProfiles => MulticcSelectedProfile is null;
 
     public string Version { get; } =
         (Assembly.GetEntryAssembly()?
@@ -207,158 +195,219 @@ public sealed partial class SettingsViewModel : ObservableObject
         _ = SaveSettingsAsync();
     }
 
-    partial void OnMulticcEnabledChanged(bool value)
+    internal void RequestToggle(ProviderSettingItemViewModel provider, bool enable)
     {
-        _settings.MulticcEnabled = value;
-        MulticcRestartMessage = "Restart required to apply changes.";
-        _ = SaveSettingsAsync();
-    }
-
-    partial void OnMulticcSelectedProfileChanged(string? value)
-    {
-        _settings.MulticcSelectedProfile = value;
-        MulticcRestartMessage = "Restart required to apply changes.";
-        OnPropertyChanged(nameof(IsMulticcAllProfiles));
-        _ = SaveSettingsAsync();
-    }
-
-    partial void OnCopilotEnabledChanged(bool value)
-    {
-        _settings.CopilotEnabled = value;
-        _ = SaveSettingsAsync();
-        _ = _pulseOrchestrator.RefreshOnceAsync(RefreshTrigger.Silent, CancellationToken.None);
-    }
-
-    partial void OnCursorEnabledChanged(bool value)
-    {
-        _settings.CursorEnabled = value;
-        _ = SaveSettingsAsync();
-        _ = _pulseOrchestrator.RefreshOnceAsync(RefreshTrigger.Silent, CancellationToken.None);
-    }
-
-    partial void OnAntigravityEnabledChanged(bool value)
-    {
-        _settings.AntigravityEnabled = value;
-        _ = SaveSettingsAsync();
-        _ = _pulseOrchestrator.RefreshOnceAsync(RefreshTrigger.Silent, CancellationToken.None);
-    }
-
-    public async Task SaveCursorTokenAsync(string token)
-    {
-        var normalized = CursorCredentialReader.NormalizeManualToken(token);
-        if (normalized is null)
+        if (provider.IsEnabled == enable)
         {
-            CursorTokenStatus = "Cursor session token is required.";
             return;
         }
 
-        IsCursorTokenBusy = true;
-        try
+        if (!enable && EnabledProviderCount <= 1)
         {
-            await _credentialVault.SaveAsync(CredentialKeys.CursorToken, normalized, CancellationToken.None);
-            var validation = await _cursorFetcher.FetchAsync(normalized, CancellationToken.None);
-            HasCursorToken = true;
-            CursorTokenStatus = validation.Status == CursorFetchStatus.Success
-                ? "Cursor session token saved."
-                : validation.StatusSummary;
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"Cursor token save failed: {ex.Message}");
-            CursorTokenStatus = "Could not save Cursor session token.";
-        }
-        finally
-        {
-            IsCursorTokenBusy = false;
-        }
-    }
-
-    [RelayCommand]
-    private async Task ClearCursorTokenAsync()
-    {
-        IsCursorTokenBusy = true;
-        try
-        {
-            await _credentialVault.SaveAsync(CredentialKeys.CursorToken, string.Empty, CancellationToken.None);
-            HasCursorToken = false;
-            CursorTokenStatus = "Cursor session token cleared.";
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"Cursor token clear failed: {ex.Message}");
-            CursorTokenStatus = "Could not clear Cursor session token.";
-        }
-        finally
-        {
-            IsCursorTokenBusy = false;
-        }
-    }
-
-    private async Task LoadCursorTokenStatusAsync()
-    {
-        try
-        {
-            var token = await _credentialVault.LoadAsync(CredentialKeys.CursorToken, CancellationToken.None);
-            HasCursorToken = !string.IsNullOrWhiteSpace(token);
-            CursorTokenStatus = string.Empty;
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"Cursor token load failed: {ex.Message}");
-            CursorTokenStatus = "Could not load Cursor session token.";
-        }
-    }
-
-    public async Task SaveCopilotTokenAsync(string token)
-    {
-        if (string.IsNullOrWhiteSpace(token))
-        {
-            CopilotTokenStatus = "Copilot token is required.";
+            // The switch has already flipped itself; re-read the unchanged value once the binding update finishes.
+            System.Windows.Application.Current.Dispatcher.BeginInvoke(provider.RefreshEnabledBinding);
+            _ = ShowGuardAsync(provider);
             return;
         }
 
-        IsCopilotTokenBusy = true;
+        provider.SetEnabled(enable);
+        provider.PersistEnabled(enable);
+        _ = SaveSettingsAsync();
+        UpdateEnabledProviderCount();
+
+        if (!enable)
+        {
+            provider.IsExpanded = false;
+        }
+        else if (provider.ConfigKind == ProviderConfigKind.RequiredToken && !provider.HasToken)
+        {
+            provider.IsExpanded = true;
+            provider.RequestTokenFocus();
+        }
+
+        _ = RefreshProviderAsync(provider);
+    }
+
+    internal async Task<bool> SaveTokenAsync(ProviderSettingItemViewModel provider, string rawToken)
+    {
+        var spec = provider.Token!;
+        var token = spec.Normalize(rawToken);
+        if (token is null)
+        {
+            provider.SetTokenMessage("Paste a token first.", TokenMessageKind.Warn);
+            return false;
+        }
+
+        provider.IsTokenBusy = true;
         try
         {
-            var trimmedToken = token.Trim();
-            await _credentialVault.SaveAsync(CredentialKeys.CopilotToken, trimmedToken, CancellationToken.None);
-            var validation = await _copilotFetcher.FetchAsync(trimmedToken, CancellationToken.None);
-            HasCopilotToken = true;
-            CopilotTokenStatus = validation.Status == CopilotFetchStatus.Success
-                ? "Copilot token saved."
-                : validation.StatusSummary;
+            await _credentialVault.SaveAsync(spec.CredentialKey, token, CancellationToken.None);
+            provider.HasToken = true;
+            var failure = await spec.Validate(token, CancellationToken.None);
+            if (failure is null)
+            {
+                provider.SetTokenMessage("Token saved and verified.", TokenMessageKind.Ok);
+            }
+            else
+            {
+                provider.SetTokenMessage(failure, TokenMessageKind.Warn);
+            }
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"Copilot token save failed: {ex.Message}");
-            CopilotTokenStatus = "Could not save Copilot token.";
+            Debug.WriteLine($"{provider.Id} token save failed: {ex.Message}");
+            provider.SetTokenMessage("Could not save the token.", TokenMessageKind.Warn);
+            return false;
         }
         finally
         {
-            IsCopilotTokenBusy = false;
+            provider.IsTokenBusy = false;
+        }
+
+        OnTokenChanged(provider);
+        return true;
+    }
+
+    internal async Task ClearTokenAsync(ProviderSettingItemViewModel provider)
+    {
+        provider.IsTokenBusy = true;
+        try
+        {
+            await _credentialVault.SaveAsync(provider.Token!.CredentialKey, string.Empty, CancellationToken.None);
+            provider.HasToken = false;
+            provider.SetTokenMessage("Token cleared.", TokenMessageKind.Neutral);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"{provider.Id} token clear failed: {ex.Message}");
+            provider.SetTokenMessage("Could not clear the token.", TokenMessageKind.Warn);
+            return;
+        }
+        finally
+        {
+            provider.IsTokenBusy = false;
+        }
+
+        OnTokenChanged(provider);
+    }
+
+    private void OnTokenChanged(ProviderSettingItemViewModel provider)
+    {
+        if (provider.IsEnabled)
+        {
+            _ = RefreshProviderAsync(provider);
+        }
+        else
+        {
+            UpdateStatus(provider);
         }
     }
 
-    [RelayCommand]
-    private async Task ClearCopilotTokenAsync()
+    private async Task LoadTokensAsync()
     {
-        IsCopilotTokenBusy = true;
+        foreach (var provider in Providers.Where(p => p.Token is not null))
+        {
+            try
+            {
+                var token = await _credentialVault.LoadAsync(provider.Token!.CredentialKey, CancellationToken.None);
+                provider.HasToken = !string.IsNullOrWhiteSpace(token);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"{provider.Id} token load failed: {ex.Message}");
+                provider.SetTokenMessage("Could not load the saved token.", TokenMessageKind.Warn);
+            }
+
+            if (provider.HasToken)
+            {
+                provider.IsTokenEditorOpen = true;
+            }
+            else if (provider.IsEnabled && provider.ConfigKind == ProviderConfigKind.RequiredToken)
+            {
+                provider.IsExpanded = true;
+            }
+
+            UpdateStatus(provider);
+        }
+    }
+
+    private async Task RefreshProviderAsync(ProviderSettingItemViewModel provider)
+    {
+        provider.PendingRefreshes++;
+        UpdateStatus(provider);
         try
         {
-            await _credentialVault.SaveAsync(CredentialKeys.CopilotToken, string.Empty, CancellationToken.None);
-            HasCopilotToken = false;
-            CopilotTokenStatus = "Copilot token cleared.";
+            await _pulseOrchestrator.RefreshProviderAsync(provider.Id, CancellationToken.None, waitIfBusy: true);
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"Copilot token clear failed: {ex.Message}");
-            CopilotTokenStatus = "Could not clear Copilot token.";
+            Debug.WriteLine($"{provider.Id} refresh failed: {ex.Message}");
         }
         finally
         {
-            IsCopilotTokenBusy = false;
+            provider.PendingRefreshes--;
+            UpdateStatus(provider);
         }
     }
+
+    private async Task ShowGuardAsync(ProviderSettingItemViewModel provider)
+    {
+        var version = ++provider.GuardVersion;
+        provider.IsShowingGuard = true;
+        UpdateStatus(provider);
+        await Task.Delay(GuardDuration);
+        if (provider.GuardVersion == version)
+        {
+            provider.IsShowingGuard = false;
+            UpdateStatus(provider);
+        }
+    }
+
+    private void UpdateEnabledProviderCount() => EnabledProviderCount = Providers.Count(p => p.IsEnabled);
+
+    private static void UpdateStatus(ProviderSettingItemViewModel provider)
+    {
+        var reading = provider.LastReading;
+        var (kind, text) = provider switch
+        {
+            { IsShowingGuard: true } => (ProviderStatusKind.Warn, GuardMessage),
+            { IsEnabled: false } => (ProviderStatusKind.Off, $"Off · {provider.OffHint}"),
+            { ConfigKind: ProviderConfigKind.RequiredToken, HasToken: false } => (ProviderStatusKind.Warn, "Token required"),
+            { PendingRefreshes: > 0 } => (ProviderStatusKind.Busy, "Checking…"),
+            _ when reading is null => (ProviderStatusKind.Busy, "Checking…"),
+            _ when reading.Alert == ReadingAlert.SignInRequired => (ProviderStatusKind.Warn, reading.StatusSummary ?? "Sign-in expired"),
+            _ when reading.Usage is null => (ProviderStatusKind.Warn, reading.StatusSummary ?? "No usage data yet"),
+            _ when string.IsNullOrWhiteSpace(reading.Identity?.Plan) => (ProviderStatusKind.Ok, "Connected"),
+            _ => (ProviderStatusKind.Ok, $"Connected · {reading.Identity!.Plan}"),
+        };
+
+        provider.SetStatus(kind, text);
+    }
+
+    public void OnNext(PulseState value)
+    {
+        System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            foreach (var provider in Providers)
+            {
+                if (value.Providers.TryGetValue(provider.Id, out var reading))
+                {
+                    provider.LastReading = reading;
+                    UpdateStatus(provider);
+                }
+            }
+        });
+    }
+
+    public void OnError(Exception error)
+    {
+    }
+
+    public void OnCompleted()
+    {
+    }
+
+    public void Dispose() => _pulseSubscription.Dispose();
 
     [RelayCommand]
     private async Task CheckForUpdatesAsync()
@@ -473,28 +522,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
-    private CancellationTokenSource? _updateCheckCts;
-
-    private async Task LoadCopilotTokenStatusAsync()
-    {
-        try
-        {
-            var token = await _credentialVault.LoadAsync(CredentialKeys.CopilotToken, CancellationToken.None);
-            HasCopilotToken = !string.IsNullOrWhiteSpace(token);
-            CopilotTokenStatus = HasCopilotToken ? string.Empty : "Copilot token not set.";
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"Copilot token load failed: {ex.Message}");
-            CopilotTokenStatus = "Could not load Copilot token.";
-        }
-    }
-
     private async Task SaveSettingsAsync()
     {
         await _settingsStore.SaveAsync(_settings, CancellationToken.None);
     }
-
 }
 
 public sealed record RefreshOption(int Minutes, string Label)

@@ -10,7 +10,7 @@ namespace costats.App.ViewModels;
 
 public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseState>, IDisposable
 {
-    internal const int ClaudeTabIndex = 0;
+    private static readonly string[] TabProviderIds = ["claude", "codex", "copilot", "cursor", "antigravity"];
 
     private readonly IPulseOrchestrator _orchestrator;
     private readonly AppSettings _settings;
@@ -21,9 +21,8 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
     {
         _orchestrator = orchestrator;
         _settings = settings;
-        isCopilotEnabled = settings.CopilotEnabled;
-        isCursorEnabled = settings.CursorEnabled;
-        isAntigravityEnabled = settings.AntigravityEnabled;
+        SyncEnabledProviders();
+        selectedTabIndex = FirstAvailableTabIndex;
         _displayNames = sources
             .Select(source => source.Profile)
             .GroupBy(profile => profile.ProviderId)
@@ -57,13 +56,16 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
     private string updatedLabel = "Updated never";
 
     [ObservableProperty]
-    private int selectedTabIndex = ClaudeTabIndex;
+    private int selectedTabIndex;
 
     [ObservableProperty]
     private bool isRefreshing = true; // Start true to show spinner on initial load
 
     [ObservableProperty]
-    private bool isMulticcActive;
+    private bool isClaudeEnabled;
+
+    [ObservableProperty]
+    private bool isCodexEnabled;
 
     [ObservableProperty]
     private bool isCopilotEnabled;
@@ -73,27 +75,6 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
 
     [ObservableProperty]
     private bool isAntigravityEnabled;
-
-    [ObservableProperty]
-    private string multiccSummary = string.Empty;
-
-    // Aggregate cost/token totals across all multicc profiles
-    [ObservableProperty]
-    private string multiccTotalTodayCost = "--";
-
-    [ObservableProperty]
-    private string multiccTotalTodayTokens = "--";
-
-    [ObservableProperty]
-    private string multiccTotalWeekCost = "--";
-
-    [ObservableProperty]
-    private string multiccTotalWeekTokens = "--";
-
-    [ObservableProperty]
-    private bool hasMulticcTotals;
-
-    public ObservableCollection<ProviderPulseViewModel> ClaudeProfiles { get; } = new();
 
     /// <summary>
     /// Returns the currently selected provider based on tab index.
@@ -107,11 +88,15 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
         _ => Claude
     };
 
-    private int AvailableTabIndex => IsTabAvailable(SelectedTabIndex) ? SelectedTabIndex : ClaudeTabIndex;
+    private int AvailableTabIndex => IsTabAvailable(SelectedTabIndex) ? SelectedTabIndex : FirstAvailableTabIndex;
+
+    private int FirstAvailableTabIndex =>
+        Enumerable.Range(0, TabProviderIds.Length).FirstOrDefault(IsTabAvailable);
 
     private bool IsTabAvailable(int index) => index switch
     {
-        ClaudeTabIndex or 1 => true,
+        0 => IsClaudeEnabled,
+        1 => IsCodexEnabled,
         2 => IsCopilotEnabled,
         3 => IsCursorEnabled,
         4 => IsAntigravityEnabled,
@@ -121,25 +106,17 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
     /// <summary>
     /// Returns the provider ID for the currently selected tab.
     /// </summary>
-    public string SelectedProviderId
-    {
-        get
-        {
-            if (SelectedTabIndex == ClaudeTabIndex && IsMulticcActive && ClaudeProfiles.Count > 0)
-            {
-                // For multicc, return the first (worst-case) profile's ID for targeted refresh
-                return ClaudeProfiles[0].ProviderId;
-            }
+    public string SelectedProviderId => TabProviderIds[AvailableTabIndex];
 
-            return AvailableTabIndex switch
-            {
-                1 => "codex",
-                2 => "copilot",
-                3 => "cursor",
-                4 => "antigravity",
-                _ => "claude"
-            };
-        }
+    public void SelectFirstAvailableTab() => SelectedTabIndex = FirstAvailableTabIndex;
+
+    private void SyncEnabledProviders()
+    {
+        IsClaudeEnabled = _settings.ClaudeEnabled;
+        IsCodexEnabled = _settings.CodexEnabled;
+        IsCopilotEnabled = _settings.CopilotEnabled;
+        IsCursorEnabled = _settings.CursorEnabled;
+        IsAntigravityEnabled = _settings.AntigravityEnabled;
     }
 
     partial void OnSelectedTabIndexChanged(int value)
@@ -190,12 +167,10 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
         // This allows window deactivation to work even during data updates
         System.Windows.Application.Current.Dispatcher.BeginInvoke(() =>
         {
-            IsCopilotEnabled = _settings.CopilotEnabled;
-            IsCursorEnabled = _settings.CursorEnabled;
-            IsAntigravityEnabled = _settings.AntigravityEnabled;
+            SyncEnabledProviders();
             if (!IsTabAvailable(SelectedTabIndex))
             {
-                SelectedTabIndex = ClaudeTabIndex;
+                SelectFirstAvailableTab();
             }
 
             IsRefreshing = value.IsRefreshing;
@@ -203,144 +178,43 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
             // Only update provider data if we have providers (keep last state during refresh)
             if (value.Providers.Count > 0)
             {
-                // ── Build all data in local variables first (no UI mutations yet) ──
                 var newProviders = new List<ProviderPulseViewModel>();
-                var claudeProfileList = new List<ProviderPulseViewModel>();
                 ProviderPulseViewModel? newCodex = null;
                 ProviderPulseViewModel? newClaude = null;
                 ProviderPulseViewModel? newCopilot = null;
                 ProviderPulseViewModel? newCursor = null;
                 ProviderPulseViewModel? newAntigravity = null;
 
-                // Aggregate cost/token totals across multicc profiles
-                decimal totalTodayCost = 0;
-                long totalTodayTokens = 0;
-                decimal totalWeekCost = 0;
-                long totalWeekTokens = 0;
-                var today = DateOnly.FromDateTime(DateTime.Now);
-                var weekStart = today.AddDays(-((int)today.DayOfWeek == 0 ? 6 : (int)today.DayOfWeek - 1)); // Monday
-
                 foreach (var (providerId, reading) in value.Providers)
                 {
+                    var tabIndex = Array.FindIndex(TabProviderIds, id => id.Equals(providerId, StringComparison.OrdinalIgnoreCase));
+                    if (tabIndex >= 0 && !IsTabAvailable(tabIndex))
+                    {
+                        continue;
+                    }
+
                     var displayName = _displayNames.TryGetValue(providerId, out var name) ? name : providerId;
                     var vm = ProviderPulseViewModel.FromReading(reading, displayName);
-
-                    if (providerId.Equals("copilot", StringComparison.OrdinalIgnoreCase) && !IsCopilotEnabled)
-                    {
-                        continue;
-                    }
-
-                    if (providerId.Equals("cursor", StringComparison.OrdinalIgnoreCase) && !IsCursorEnabled)
-                    {
-                        continue;
-                    }
-
-                    if (providerId.Equals("antigravity", StringComparison.OrdinalIgnoreCase) && !IsAntigravityEnabled)
-                    {
-                        continue;
-                    }
-
                     newProviders.Add(vm);
 
-                    if (providerId.Equals("codex", StringComparison.OrdinalIgnoreCase))
+                    switch (tabIndex)
                     {
-                        newCodex = vm;
-                    }
-                    else if (providerId.Equals("claude", StringComparison.OrdinalIgnoreCase))
-                    {
-                        newClaude = vm;
-                    }
-                    else if (providerId.Equals("copilot", StringComparison.OrdinalIgnoreCase))
-                    {
-                        newCopilot = vm;
-                    }
-                    else if (providerId.Equals("cursor", StringComparison.OrdinalIgnoreCase))
-                    {
-                        newCursor = vm;
-                    }
-                    else if (providerId.Equals("antigravity", StringComparison.OrdinalIgnoreCase))
-                    {
-                        newAntigravity = vm;
-                    }
-                    else if (providerId.StartsWith("claude:", StringComparison.OrdinalIgnoreCase))
-                    {
-                        claudeProfileList.Add(vm);
-
-                        // Accumulate totals from raw reading data
-                        if (reading.Usage?.Consumption is { } c)
-                        {
-                            totalTodayCost += c.TodayCostUsd;
-                            totalTodayTokens += c.TodayTokens.TotalConsumed;
-
-                            // Compute this week from daily breakdown (Mon-Sun)
-                            foreach (var slice in c.DailyBreakdown)
-                            {
-                                if (slice.Period >= weekStart && slice.Period <= today)
-                                {
-                                    totalWeekCost += slice.ComputedCostUsd;
-                                    totalWeekTokens += slice.Tokens.TotalConsumed;
-                                }
-                            }
-                        }
+                        case 0: newClaude = vm; break;
+                        case 1: newCodex = vm; break;
+                        case 2: newCopilot = vm; break;
+                        case 3: newCursor = vm; break;
+                        case 4: newAntigravity = vm; break;
                     }
                 }
 
-                // Sort claude profiles by session utilization descending (worst-first)
-                claudeProfileList.Sort((a, b) => b.SessionProgress.CompareTo(a.SessionProgress));
-
-                var isMulticc = claudeProfileList.Count > 0;
-
-                // Build summary text
-                var summaryText = string.Empty;
-                if (isMulticc)
-                {
-                    newClaude = claudeProfileList[0]; // worst-case for backward compat
-
-                    var total = claudeProfileList.Count;
-                    var critical = claudeProfileList.Count(p => p.SessionProgress >= 0.95);
-                    var warning = claudeProfileList.Count(p => p.SessionProgress >= 0.80 && p.SessionProgress < 0.95);
-
-                    if (critical > 0)
-                        summaryText = $"{total} profiles  ·  {critical} at limit, {warning} warning";
-                    else if (warning > 0)
-                        summaryText = $"{total} profiles  ·  {warning} near limit";
-                    else
-                        summaryText = $"{total} profiles  ·  All healthy";
-                }
-
-                // ── Apply to observable state (batched, single render frame) ──
-
-                // Set scalar properties before collection changes to prevent layout thrash.
-                // IsMulticcActive controls panel visibility — setting it first ensures the
-                // correct panel stays visible while collections are swapped.
                 if (newCodex is not null) Codex = newCodex;
                 if (newClaude is not null) Claude = newClaude;
                 if (newCopilot is not null) Copilot = newCopilot;
                 if (newCursor is not null) Cursor = newCursor;
                 if (newAntigravity is not null) Antigravity = newAntigravity;
-                IsMulticcActive = isMulticc;
-                MulticcSummary = summaryText;
 
-                // Multicc aggregate totals
-                if (isMulticc && (totalTodayTokens > 0 || totalWeekTokens > 0))
-                {
-                    MulticcTotalTodayCost = UsageFormatter.FormatCurrency(totalTodayCost);
-                    MulticcTotalTodayTokens = UsageFormatter.FormatTokenCount(totalTodayTokens);
-                    MulticcTotalWeekCost = UsageFormatter.FormatCurrency(totalWeekCost);
-                    MulticcTotalWeekTokens = UsageFormatter.FormatTokenCount(totalWeekTokens);
-                    HasMulticcTotals = true;
-                }
-                else
-                {
-                    HasMulticcTotals = false;
-                }
-
-                // Swap collection contents (single clear + add, no double-clear)
                 Providers.Clear();
                 foreach (var p in newProviders) Providers.Add(p);
-
-                ClaudeProfiles.Clear();
-                foreach (var p in claudeProfileList) ClaudeProfiles.Add(p);
             }
 
             // Only notify SelectedProvider if the reference actually changed

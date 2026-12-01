@@ -116,10 +116,13 @@ public sealed class PulseOrchestrator : BackgroundService, IPulseOrchestrator
         }
     }
 
-    public async Task RefreshProviderAsync(string providerId, CancellationToken cancellationToken)
+    public async Task RefreshProviderAsync(string providerId, CancellationToken cancellationToken, bool waitIfBusy = false)
     {
-        // Silent refresh - don't wait if another refresh is in progress
-        if (!await _refreshGate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
+        if (waitIfBusy)
+        {
+            await _refreshGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        else if (!await _refreshGate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
         {
             _logger.LogDebug("Skipping silent refresh for {ProviderId} - refresh already in progress", providerId);
             return;

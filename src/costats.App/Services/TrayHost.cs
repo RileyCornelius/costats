@@ -23,6 +23,8 @@ namespace costats.App.Services
         private readonly PulseViewModel _viewModel;
         private readonly TaskbarPositionService _taskbarPosition;
 
+        private const double EstimatedWidgetHeight = 560;
+
         public TrayHost(
             PulseViewModel viewModel,
             GlassWidgetWindow widgetWindow,
@@ -119,10 +121,7 @@ namespace costats.App.Services
 
         public void ShowSettings()
         {
-            // Center on screen
-            var workArea = SystemParameters.WorkArea;
-            _settingsWindow.Left = (workArea.Width - _settingsWindow.Width) / 2 + workArea.Left;
-            _settingsWindow.Top = (workArea.Height - _settingsWindow.Height) / 2 + workArea.Top;
+            _settingsWindow.CenterOnWorkArea();
 
             if (!_settingsWindow.IsVisible)
             {
@@ -140,7 +139,7 @@ namespace costats.App.Services
 
             if (!wasVisible)
             {
-                _viewModel.SelectedTabIndex = PulseViewModel.ClaudeTabIndex;
+                _viewModel.SelectFirstAvailableTab();
                 _widgetWindow.Show();
             }
 
@@ -204,7 +203,8 @@ namespace costats.App.Services
 
         private void PositionWidget()
         {
-            var position = _taskbarPosition.GetWidgetPosition(_widgetWindow.Width, _widgetWindow.Height, 12);
+            var height = _widgetWindow.ActualHeight > 0 ? _widgetWindow.ActualHeight : EstimatedWidgetHeight;
+            var position = _taskbarPosition.GetWidgetPosition(_widgetWindow.Width, height, 12);
             _widgetWindow.Left = position.X;
             _widgetWindow.Top = position.Y;
         }

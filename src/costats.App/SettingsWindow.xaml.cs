@@ -1,21 +1,29 @@
+using System.Diagnostics;
 using System.Windows;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Navigation;
 using costats.App.ViewModels;
-using costats.Application.Shell;
 
 namespace costats.App
 {
     public partial class SettingsWindow : Window
     {
-        public SettingsWindow(SettingsViewModel viewModel, IGlassBackdropService backdropService)
+        public SettingsWindow(SettingsViewModel viewModel)
         {
             InitializeComponent();
             DataContext = viewModel;
-            MouseLeftButtonDown += OnMouseLeftButtonDown;
         }
 
+        public void CenterOnWorkArea()
+        {
+            var workArea = SystemParameters.WorkArea;
+            Left = (workArea.Width - Width) / 2 + workArea.Left;
+            Top = (workArea.Height - Height) / 2 + workArea.Top;
+        }
 
-        private void OnMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        private void OnHeaderMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
             if (e.ButtonState == MouseButtonState.Pressed)
             {
@@ -23,27 +31,41 @@ namespace costats.App
             }
         }
 
+        private void OnProviderHeadMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if (IsInsideButton(e.OriginalSource as DependencyObject, (DependencyObject)sender))
+            {
+                return;
+            }
+
+            if (sender is FrameworkElement { DataContext: ProviderSettingItemViewModel provider })
+            {
+                provider.ToggleExpandedCommand.Execute(null);
+            }
+        }
+
+        private static bool IsInsideButton(DependencyObject? source, DependencyObject container)
+        {
+            for (var node = source; node is not null && node != container; node = VisualTreeHelper.GetParent(node))
+            {
+                if (node is ButtonBase)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private void OnCloseClick(object sender, RoutedEventArgs e)
         {
             Hide();
         }
 
-        private async void OnSaveCopilotTokenClick(object sender, RoutedEventArgs e)
+        private void OnHyperlinkRequestNavigate(object sender, RequestNavigateEventArgs e)
         {
-            if (DataContext is SettingsViewModel viewModel)
-            {
-                var token = CopilotTokenBox.Password;
-                await viewModel.SaveCopilotTokenAsync(token);
-            }
-        }
-
-        private async void OnSaveCursorTokenClick(object sender, RoutedEventArgs e)
-        {
-            if (DataContext is SettingsViewModel viewModel)
-            {
-                var token = CursorTokenBox.Password;
-                await viewModel.SaveCursorTokenAsync(token);
-            }
+            Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
+            e.Handled = true;
         }
     }
 }

@@ -2,10 +2,14 @@ using costats.Core.Pulse;
 
 namespace costats.Application.Pulse;
 
+/// <summary>
+/// Fans pulse states out to observers and replays the latest state to each new subscriber.
+/// </summary>
 public sealed class PulseBroadcaster : IObservable<PulseState>
 {
     private readonly object _gate = new();
     private readonly List<IObserver<PulseState>> _observers = new();
+    private PulseState? _latest;
 
     public IDisposable Subscribe(IObserver<PulseState> observer)
     {
@@ -14,9 +18,16 @@ public sealed class PulseBroadcaster : IObservable<PulseState>
             throw new ArgumentNullException(nameof(observer));
         }
 
+        PulseState? latest;
         lock (_gate)
         {
             _observers.Add(observer);
+            latest = _latest;
+        }
+
+        if (latest is not null)
+        {
+            observer.OnNext(latest);
         }
 
         return new Subscription(this, observer);
@@ -27,6 +38,7 @@ public sealed class PulseBroadcaster : IObservable<PulseState>
         IObserver<PulseState>[] observers;
         lock (_gate)
         {
+            _latest = state;
             observers = _observers.ToArray();
         }
 

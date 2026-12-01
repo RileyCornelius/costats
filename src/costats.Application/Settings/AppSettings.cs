@@ -8,21 +8,9 @@ public sealed class AppSettings
     public string Hotkey { get; set; } = "Ctrl+Alt+U";
     public bool StartAtLogin { get; set; } = false;
 
-    /// <summary>
-    /// Whether multicc integration is enabled. Default true when multicc is detected.
-    /// </summary>
-    public bool MulticcEnabled { get; set; } = true;
+    public bool ClaudeEnabled { get; set; } = true;
 
-    /// <summary>
-    /// When set, only show this single profile instead of all profiles stacked.
-    /// Null means "show all profiles" (stacked mode).
-    /// </summary>
-    public string? MulticcSelectedProfile { get; set; }
-
-    /// <summary>
-    /// Override path for multicc config directory. Null means auto-detect (~/.multicc or $MULTICC_DIR).
-    /// </summary>
-    public string? MulticcConfigPath { get; set; }
+    public bool CodexEnabled { get; set; } = true;
 
     /// <summary>
     /// Whether the GitHub Copilot personal usage provider is enabled.

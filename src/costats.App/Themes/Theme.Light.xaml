@@ -41,4 +41,11 @@
     <SolidColorBrush x:Key="CursorChipTextBrush" Color="#334155" />
     <SolidColorBrush x:Key="AntigravityChipBackgroundBrush" Color="#1F3186FF" />
     <SolidColorBrush x:Key="AntigravityChipTextBrush" Color="#1D4ED8" />
+    <SolidColorBrush x:Key="SettingsCardBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="SettingsCardHoverBrush" Color="#FBFAFE" />
+    <SolidColorBrush x:Key="SegmentBackgroundBrush" Color="#EAE7F3" />
+    <SolidColorBrush x:Key="SegmentSelectedBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="StatusOkBrush" Color="#047857" />
+    <SolidColorBrush x:Key="StatusWarningBrush" Color="#C2410C" />
+    <SolidColorBrush x:Key="SwitchKnobOffBrush" Color="#8C89A0" />
 </ResourceDictionary>

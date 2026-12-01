@@ -1,4 +1,5 @@
 using costats.Application.Pulse;
+using costats.Application.Settings;
 using costats.Core.Pulse;
 using costats.Infrastructure.Expense;
 using costats.Infrastructure.Usage;
@@ -14,10 +15,12 @@ public sealed class CodexLogSource : ISignalSource
     private readonly UsageLogScanner _scanner = new();
     private readonly CodexOAuthUsageFetcher _oauthFetcher = new();
     private readonly ExpenseAnalyzer _expenseAnalyzer;
+    private readonly AppSettings _settings;
 
-    public CodexLogSource(ExpenseAnalyzer expenseAnalyzer)
+    public CodexLogSource(ExpenseAnalyzer expenseAnalyzer, AppSettings settings)
     {
         _expenseAnalyzer = expenseAnalyzer;
+        _settings = settings;
     }
 
     public ProviderProfile Profile => ProviderCatalog.Codex;
@@ -25,6 +28,17 @@ public sealed class CodexLogSource : ISignalSource
     public async Task<ProviderReading> ReadAsync(CancellationToken cancellationToken)
     {
         var now = DateTimeOffset.UtcNow;
+
+        if (!_settings.CodexEnabled)
+        {
+            return new ProviderReading(
+                Usage: null,
+                Identity: null,
+                StatusSummary: "Codex disabled in Settings",
+                CapturedAt: now,
+                Confidence: ReadingConfidence.Low,
+                Source: ReadingSource.LocalLog);
+        }
 
         // OAuth is a network call - run in parallel with file I/O
         var oauthTask = _oauthFetcher.FetchAsync(cancellationToken);

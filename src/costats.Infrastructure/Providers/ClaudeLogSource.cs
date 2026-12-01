@@ -1,4 +1,5 @@
 using costats.Application.Pulse;
+using costats.Application.Settings;
 using costats.Core.Pulse;
 using costats.Infrastructure.Expense;
 using costats.Infrastructure.Usage;
@@ -15,9 +16,11 @@ public sealed class ClaudeLogSource : ISignalSource
     private readonly ClaudeOAuthUsageFetcher _oauthFetcher;
     private readonly ClaudeDesktopUsageReader _desktopReader = new();
     private readonly ExpenseAnalyzer _expenseAnalyzer;
+    private readonly AppSettings _settings;
 
-    public ClaudeLogSource(ExpenseAnalyzer expenseAnalyzer, ILogger<ClaudeLogSource> logger)
+    public ClaudeLogSource(ExpenseAnalyzer expenseAnalyzer, AppSettings settings, ILogger<ClaudeLogSource> logger)
     {
+        _settings = settings;
         _expenseAnalyzer = expenseAnalyzer;
         _oauthFetcher = new ClaudeOAuthUsageFetcher(configDir: null, logger);
     }
@@ -27,6 +30,17 @@ public sealed class ClaudeLogSource : ISignalSource
     public async Task<ProviderReading> ReadAsync(CancellationToken cancellationToken)
     {
         var now = DateTimeOffset.UtcNow;
+
+        if (!_settings.ClaudeEnabled)
+        {
+            return new ProviderReading(
+                Usage: null,
+                Identity: null,
+                StatusSummary: "Claude Code disabled in Settings",
+                CapturedAt: now,
+                Confidence: ReadingConfidence.Low,
+                Source: ReadingSource.LocalLog);
+        }
 
         // OAuth is a network call - run in parallel with file I/O
         var oauthTask = _oauthFetcher.FetchAsync(cancellationToken);
