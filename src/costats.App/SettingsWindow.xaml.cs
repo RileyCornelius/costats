@@ -12,6 +12,7 @@ namespace costats.App
     public partial class SettingsWindow : Window
     {
         private Point? _dragStart;
+        private FrameworkElement? _pressedHead;
         private bool _justDragged;
 
         public SettingsWindow(SettingsViewModel viewModel)
@@ -62,6 +63,7 @@ namespace costats.App
         private void OnProviderHeadPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
             _justDragged = false;
+            _pressedHead = sender as FrameworkElement;
             _dragStart = IsInsideButton(e.OriginalSource as DependencyObject, (DependencyObject)sender)
                 ? null
                 : e.GetPosition(this);
@@ -83,21 +85,39 @@ namespace costats.App
             }
 
             _dragStart = null;
-            if (sender is not FrameworkElement { DataContext: ProviderSettingItemViewModel provider })
+
+            // A fast drag can cross into the next row before the first move event, so drag the row that was pressed.
+            if (_pressedHead is not { DataContext: ProviderSettingItemViewModel provider } head)
             {
                 return;
             }
 
+            var viewModel = (SettingsViewModel)DataContext;
+            var originalOrder = viewModel.Providers.ToList();
+            var result = DragDropEffects.None;
             provider.IsDragging = true;
             try
             {
-                DragDrop.DoDragDrop((DependencyObject)sender, new DataObject(typeof(ProviderSettingItemViewModel), provider), DragDropEffects.Move);
+                result = DragDrop.DoDragDrop(head, new DataObject(typeof(ProviderSettingItemViewModel), provider), DragDropEffects.Move);
             }
             finally
             {
                 provider.IsDragging = false;
                 _justDragged = true;
-                ((SettingsViewModel)DataContext).CommitProviderOrder();
+
+                // Esc or a drop outside the list cancels the drag, so undo the moves made while dragging.
+                if (result == DragDropEffects.None)
+                {
+                    for (var i = 0; i < originalOrder.Count; i++)
+                    {
+                        viewModel.MoveProvider(originalOrder[i], i);
+                    }
+                }
+
+                if (!viewModel.Providers.SequenceEqual(originalOrder))
+                {
+                    viewModel.CommitProviderOrder();
+                }
             }
         }
 
@@ -133,11 +153,22 @@ namespace costats.App
         private void OnProviderListDrop(object sender, DragEventArgs e)
         {
             e.Handled = true;
+            e.Effects = e.Data.GetDataPresent(typeof(ProviderSettingItemViewModel))
+                ? DragDropEffects.Move
+                : DragDropEffects.None;
         }
+
+        /// <summary>
+        /// Text elements such as a Hyperlink or Run aren't visuals, and VisualTreeHelper throws on them.
+        /// </summary>
+        private static DependencyObject? ParentOf(DependencyObject node) =>
+            node is Visual or System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(node)
+                : LogicalTreeHelper.GetParent(node);
 
         private FrameworkElement? ContainerUnder(DependencyObject? source)
         {
-            for (var node = source; node is not null && node != ProviderList; node = VisualTreeHelper.GetParent(node))
+            for (var node = source; node is not null && node != ProviderList; node = ParentOf(node))
             {
                 if (node is FrameworkElement element && ProviderList.ItemContainerGenerator.ItemFromContainer(element) != DependencyProperty.UnsetValue)
                 {
@@ -169,7 +200,7 @@ namespace costats.App
 
         private static bool IsInsideButton(DependencyObject? source, DependencyObject container)
         {
-            for (var node = source; node is not null && node != container; node = VisualTreeHelper.GetParent(node))
+            for (var node = source; node is not null && node != container; node = ParentOf(node))
             {
                 if (node is ButtonBase)
                 {
