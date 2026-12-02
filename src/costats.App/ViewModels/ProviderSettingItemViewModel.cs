@@ -107,6 +107,9 @@ public sealed partial class ProviderSettingItemViewModel : ObservableObject
     [ObservableProperty]
     private bool isTokenFocusRequested;
 
+    [ObservableProperty]
+    private bool isDragging;
+
     internal void SetEnabled(bool value) => SetProperty(ref _isEnabled, value, nameof(IsEnabled));
 
     internal void RefreshEnabledBinding() => OnPropertyChanged(nameof(IsEnabled));

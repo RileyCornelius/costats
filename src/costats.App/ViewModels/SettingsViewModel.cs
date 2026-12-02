@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -50,7 +51,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
         refreshMinutes = settings.RefreshMinutes;
         startAtLogin = StartupRegistration.IsEnabled();
 
-        Providers =
+        ProviderSettingItemViewModel[] providers =
         [
             new(this, ProviderCatalog.Claude.ProviderId, "Claude Code",
                 settings.ClaudeEnabled, value => _settings.ClaudeEnabled = value),
@@ -84,6 +85,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
                 settings.AntigravityEnabled, value => _settings.AntigravityEnabled = value),
         ];
 
+        var order = ProviderOrder.Apply(providers.Select(p => p.Id), settings.ProviderOrder);
+        Providers = new ObservableCollection<ProviderSettingItemViewModel>(
+            order.Select(id => providers.First(p => p.Id == id)));
+
         UpdateEnabledProviderCount();
         foreach (var provider in Providers)
         {
@@ -94,15 +99,12 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
         _pulseSubscription = pulseOrchestrator.PulseStream.Subscribe(this);
     }
 
-    public IReadOnlyList<ProviderSettingItemViewModel> Providers { get; }
+    public ObservableCollection<ProviderSettingItemViewModel> Providers { get; }
 
     public int ProviderCount => Providers.Count;
 
     [ObservableProperty]
     private int enabledProviderCount;
-
-    [ObservableProperty]
-    private int selectedTabIndex;
 
     [ObservableProperty]
     private AppThemeMode appThemeMode;
@@ -191,6 +193,31 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
     {
         _settings.StartAtLogin = value;
         StartupRegistration.SetEnabled(value);
+        _ = SaveSettingsAsync();
+    }
+
+    /// <summary>
+    /// Moves <paramref name="provider"/> to <paramref name="index"/> during a drag. Call
+    /// <see cref="CommitProviderOrder"/> once the drag ends to save the result.
+    /// </summary>
+    public void MoveProvider(ProviderSettingItemViewModel provider, int index)
+    {
+        var current = Providers.IndexOf(provider);
+        if (current >= 0 && index >= 0 && index < Providers.Count && current != index)
+        {
+            Providers.Move(current, index);
+        }
+    }
+
+    public void CommitProviderOrder()
+    {
+        var order = Providers.Select(p => p.Id).ToList();
+        if (_settings.ProviderOrder is not null && _settings.ProviderOrder.SequenceEqual(order))
+        {
+            return;
+        }
+
+        _settings.ProviderOrder = order;
         _ = SaveSettingsAsync();
     }
 

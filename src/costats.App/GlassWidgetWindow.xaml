@@ -82,73 +82,47 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
+            <!-- Hidden (not collapsed) while loading so the window keeps its loaded size -->
+            <Grid x:Name="DataArea" Grid.Row="0" Grid.RowSpan="3" RenderTransformOrigin="0.5,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Grid.RenderTransform>
+                    <TranslateTransform />
+                </Grid.RenderTransform>
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="Visibility" Value="Hidden" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasLoaded}" Value="True">
+                                <Setter Property="Visibility" Value="Visible" />
+                                <DataTrigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                             From="0" To="1" Duration="0:0:0.28" />
+                                            <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
+                                                             From="8" To="0" Duration="0:0:0.32">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut" />
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </DataTrigger.EnterActions>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+
             <!-- Tab bar with icons -->
-            <Grid Grid.Row="0" Margin="0,0,0,16">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition>
-                        <ColumnDefinition.Style>
-                            <Style TargetType="ColumnDefinition">
-                                <Setter Property="Width" Value="*" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsClaudeEnabled}" Value="False">
-                                        <Setter Property="Width" Value="0" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </ColumnDefinition.Style>
-                    </ColumnDefinition>
-                    <ColumnDefinition>
-                        <ColumnDefinition.Style>
-                            <Style TargetType="ColumnDefinition">
-                                <Setter Property="Width" Value="*" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsCodexEnabled}" Value="False">
-                                        <Setter Property="Width" Value="0" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </ColumnDefinition.Style>
-                    </ColumnDefinition>
-                    <ColumnDefinition>
-                        <ColumnDefinition.Style>
-                            <Style TargetType="ColumnDefinition">
-                                <Setter Property="Width" Value="*" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsCopilotEnabled}" Value="False">
-                                        <Setter Property="Width" Value="0" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </ColumnDefinition.Style>
-                    </ColumnDefinition>
-                    <ColumnDefinition>
-                        <ColumnDefinition.Style>
-                            <Style TargetType="ColumnDefinition">
-                                <Setter Property="Width" Value="*" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsCursorEnabled}" Value="False">
-                                        <Setter Property="Width" Value="0" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </ColumnDefinition.Style>
-                    </ColumnDefinition>
-                    <ColumnDefinition>
-                        <ColumnDefinition.Style>
-                            <Style TargetType="ColumnDefinition">
-                                <Setter Property="Width" Value="*" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsAntigravityEnabled}" Value="False">
-                                        <Setter Property="Width" Value="0" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </ColumnDefinition.Style>
-                    </ColumnDefinition>
-                </Grid.ColumnDefinitions>
+            <!-- Tabs are reordered from code-behind to follow the provider order chosen in Settings -->
+            <UniformGrid x:Name="ProviderTabBar" Grid.Row="0" Rows="1" Margin="0,0,0,16">
 
                 <!-- Claude Tab -->
-                <RadioButton Grid.Column="0" GroupName="ProviderTabs"
+                <RadioButton Tag="claude" GroupName="ProviderTabs"
                              IsChecked="{Binding SelectedTabIndex, Converter={x:Static local:IndexToBoolConverter.Instance}, ConverterParameter=0}"
                              Visibility="{Binding IsClaudeEnabled, Converter={StaticResource BoolToVisibilityConverter}}"
                              FocusVisualStyle="{StaticResource TabFocusVisualStyle}"
@@ -180,7 +154,7 @@
                 </RadioButton>
 
                 <!-- Codex Tab -->
-                <RadioButton Grid.Column="1" GroupName="ProviderTabs"
+                <RadioButton Tag="codex" GroupName="ProviderTabs"
                              IsChecked="{Binding SelectedTabIndex, Converter={x:Static local:IndexToBoolConverter.Instance}, ConverterParameter=1}"
                              Visibility="{Binding IsCodexEnabled, Converter={StaticResource BoolToVisibilityConverter}}"
                              FocusVisualStyle="{StaticResource TabFocusVisualStyle}"
@@ -212,7 +186,7 @@
                 </RadioButton>
 
                 <!-- Copilot Tab -->
-                <RadioButton Grid.Column="2" GroupName="ProviderTabs"
+                <RadioButton Tag="copilot" GroupName="ProviderTabs"
                              IsChecked="{Binding SelectedTabIndex, Converter={x:Static local:IndexToBoolConverter.Instance}, ConverterParameter=2}"
                              FocusVisualStyle="{StaticResource TabFocusVisualStyle}"
                              Cursor="Hand" Margin="3,0"
@@ -247,7 +221,7 @@
                 </RadioButton>
 
                 <!-- Cursor Tab -->
-                <RadioButton Grid.Column="3" GroupName="ProviderTabs"
+                <RadioButton Tag="cursor" GroupName="ProviderTabs"
                              IsChecked="{Binding SelectedTabIndex, Converter={x:Static local:IndexToBoolConverter.Instance}, ConverterParameter=3}"
                              FocusVisualStyle="{StaticResource TabFocusVisualStyle}"
                              Cursor="Hand" Margin="3,0"
@@ -279,7 +253,7 @@
                 </RadioButton>
 
                 <!-- Antigravity Tab -->
-                <RadioButton Grid.Column="4" GroupName="ProviderTabs"
+                <RadioButton Tag="antigravity" GroupName="ProviderTabs"
                              IsChecked="{Binding SelectedTabIndex, Converter={x:Static local:IndexToBoolConverter.Instance}, ConverterParameter=4}"
                              FocusVisualStyle="{StaticResource TabFocusVisualStyle}"
                              Cursor="Hand" Margin="3,0"
@@ -312,7 +286,7 @@
                         </ControlTemplate>
                     </RadioButton.Template>
                 </RadioButton>
-            </Grid>
+            </UniformGrid>
 
             <!-- Divider -->
             <Border Grid.Row="1" Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,16" />
@@ -582,6 +556,84 @@
 
             </StackPanel>
 
+            </Grid>
+
+            <!-- Full loading state, shown until the first provider reading arrives -->
+            <StackPanel Grid.Row="0" Grid.RowSpan="3"
+                        HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasLoaded}" Value="False">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+
+                <Grid Width="36" Height="36" Margin="0,0,0,16" HorizontalAlignment="Center">
+                    <Grid.Style>
+                        <Style TargetType="Grid">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsRefreshing}" Value="False">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+                    <Ellipse Stroke="{DynamicResource TrackBrush}" StrokeThickness="3" />
+                    <!-- Quarter arc from 12 to 3 o'clock on a 36px circle inset by half the stroke -->
+                    <Path Data="M 18,1.5 A 16.5,16.5 0 0 1 34.5,18"
+                          Stroke="{DynamicResource TextSecondaryBrush}"
+                          StrokeThickness="3"
+                          StrokeStartLineCap="Round"
+                          StrokeEndLineCap="Round"
+                          RenderTransformOrigin="0.5,0.5">
+                        <Path.RenderTransform>
+                            <RotateTransform />
+                        </Path.RenderTransform>
+                        <Path.Triggers>
+                            <EventTrigger RoutedEvent="Loaded">
+                                <BeginStoryboard>
+                                    <Storyboard RepeatBehavior="Forever">
+                                        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                         From="0" To="360" Duration="0:0:0.9" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </EventTrigger>
+                        </Path.Triggers>
+                    </Path>
+                </Grid>
+
+                <TextBlock FontSize="13" FontWeight="Medium" HorizontalAlignment="Center"
+                           Foreground="{DynamicResource TextSecondaryBrush}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Text" Value="Loading usage…" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsRefreshing}" Value="False">
+                                    <Setter Property="Text" Value="Couldn't load usage" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <TextBlock FontSize="12" Margin="0,6,0,0" HorizontalAlignment="Center">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsRefreshing}" Value="False">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                    <Hyperlink Command="{Binding RefreshCommand}" Focusable="False" TextDecorations="{x:Null}">Try again</Hyperlink>
+                </TextBlock>
+            </StackPanel>
+
             <!-- Footer -->
             <StackPanel Grid.Row="3" Margin="0,20,0,0">
                 <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,0,0,14" />
@@ -669,7 +721,6 @@
                   StrokeEndLineCap="Round"
                   Stretch="Uniform"
                   Width="14" Height="14"
-                  Visibility="{Binding IsRefreshing, Converter={StaticResource BoolToVisibilityConverter}}"
                   IsHitTestVisible="False"
                   HorizontalAlignment="Right" VerticalAlignment="Top"
                   Margin="0,6,6,0"
@@ -679,7 +730,15 @@
                 </Path.RenderTransform>
                 <Path.Style>
                     <Style TargetType="Path">
+                        <Setter Property="Visibility" Value="Collapsed" />
                         <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsRefreshing}" Value="True" />
+                                    <Condition Binding="{Binding HasLoaded}" Value="True" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible" />
+                            </MultiDataTrigger>
                             <DataTrigger Binding="{Binding IsRefreshing}" Value="True">
                                 <DataTrigger.EnterActions>
                                     <BeginStoryboard x:Name="SpinStoryboard">

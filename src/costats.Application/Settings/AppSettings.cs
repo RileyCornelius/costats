@@ -26,4 +26,9 @@ public sealed class AppSettings
     /// Whether the Antigravity usage provider is enabled.
     /// </summary>
     public bool AntigravityEnabled { get; set; } = false;
+
+    /// <summary>
+    /// Provider ids in the order the user arranged them in Settings; null until they reorder.
+    /// </summary>
+    public List<string>? ProviderOrder { get; set; }
 }

@@ -17,11 +17,45 @@ namespace costats.App
         {
             InitializeComponent();
             DataContext = viewModel;
+            ApplyTabOrder(viewModel.TabOrder);
+            viewModel.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(PulseViewModel.TabOrder))
+                {
+                    ApplyTabOrder(viewModel.TabOrder);
+                }
+            };
             _backdropService = backdropService;
             _settingsWindow = settingsWindow;
             SourceInitialized += OnSourceInitialized;
             MouseLeftButtonDown += OnMouseLeftButtonDown;
             Deactivated += OnDeactivated;
+        }
+
+        private void ApplyTabOrder(IReadOnlyList<string> order)
+        {
+            var tabs = ProviderTabBar.Children.OfType<FrameworkElement>()
+                .OrderBy(tab => IndexOf(order, tab.Tag as string))
+                .ToList();
+
+            ProviderTabBar.Children.Clear();
+            foreach (var tab in tabs)
+            {
+                ProviderTabBar.Children.Add(tab);
+            }
+        }
+
+        private static int IndexOf(IReadOnlyList<string> order, string? id)
+        {
+            for (var i = 0; i < order.Count; i++)
+            {
+                if (string.Equals(order[i], id, StringComparison.OrdinalIgnoreCase))
+                {
+                    return i;
+                }
+            }
+
+            return int.MaxValue;
         }
 
         private void OnSourceInitialized(object? sender, EventArgs e)

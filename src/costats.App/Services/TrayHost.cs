@@ -133,13 +133,19 @@ namespace costats.App.Services
 
         public void ShowWidget()
         {
-            PositionWidget();
-
             var wasVisible = _widgetWindow.IsVisible;
 
             if (!wasVisible)
             {
+                // Pick the tab before positioning: the selected provider decides the widget's height.
+                _viewModel.SyncProviderOrder();
                 _viewModel.SelectFirstAvailableTab();
+            }
+
+            PositionWidget();
+
+            if (!wasVisible)
+            {
                 _widgetWindow.Show();
             }
 
@@ -201,9 +207,27 @@ namespace costats.App.Services
             }
         }
 
+        /// <summary>
+        /// Measures the content rather than reading ActualHeight, which is 0 before the first show and stale
+        /// while hidden. Either way the widget would open at the wrong spot and then jump when it resizes.
+        /// </summary>
+        private double MeasureWidgetHeight()
+        {
+            if (_widgetWindow.Content is UIElement content)
+            {
+                content.Measure(new System.Windows.Size(_widgetWindow.Width, double.PositiveInfinity));
+                if (content.DesiredSize.Height > 0)
+                {
+                    return content.DesiredSize.Height;
+                }
+            }
+
+            return EstimatedWidgetHeight;
+        }
+
         private void PositionWidget()
         {
-            var height = _widgetWindow.ActualHeight > 0 ? _widgetWindow.ActualHeight : EstimatedWidgetHeight;
+            var height = MeasureWidgetHeight();
             var position = _taskbarPosition.GetWidgetPosition(_widgetWindow.Width, height, 12);
             _widgetWindow.Left = position.X;
             _widgetWindow.Top = position.Y;

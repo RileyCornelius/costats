@@ -5,9 +5,11 @@
         xmlns:views="clr-namespace:costats.App.Views"
         Title="Settings"
         Width="400"
-        Height="520"
+        Height="600"
+        MinWidth="360"
+        MinHeight="320"
         WindowStyle="None"
-        ResizeMode="NoResize"
+        ResizeMode="CanResize"
         ShowInTaskbar="False"
         Topmost="True"
         AllowsTransparency="True"
@@ -16,50 +18,13 @@
 
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="0"
-                      ResizeBorderThickness="0"
+                      ResizeBorderThickness="6"
                       CornerRadius="16"
                       GlassFrameThickness="-1"
                       UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
 
     <Window.Resources>
-        <Style x:Key="SegmentButton" TargetType="RadioButton">
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
-            <Setter Property="FocusVisualStyle" Value="{StaticResource SettingsFocusVisual}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="SegmentBorder" Background="Transparent" CornerRadius="7" Padding="0,7">
-                            <ContentPresenter x:Name="SegmentContent"
-                                              HorizontalAlignment="Center"
-                                              TextElement.FontSize="12"
-                                              TextElement.FontWeight="SemiBold"
-                                              TextElement.Foreground="{TemplateBinding Foreground}" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="SegmentBorder" Property="Background" Value="{DynamicResource SegmentSelectedBrush}" />
-                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-                                <Setter TargetName="SegmentBorder" Property="Effect">
-                                    <Setter.Value>
-                                        <DropShadowEffect BlurRadius="3" ShadowDepth="1" Direction="270" Opacity="0.18" />
-                                    </Setter.Value>
-                                </Setter>
-                            </Trigger>
-                            <MultiTrigger>
-                                <MultiTrigger.Conditions>
-                                    <Condition Property="IsMouseOver" Value="True" />
-                                    <Condition Property="IsChecked" Value="False" />
-                                </MultiTrigger.Conditions>
-                                <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
-                            </MultiTrigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
         <Style x:Key="SectionLabel" TargetType="TextBlock">
             <Setter Property="FontSize" Value="10" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -145,22 +110,41 @@
                     <Border x:Name="Head"
                             Background="Transparent"
                             CornerRadius="10"
-                            Padding="14,10"
+                            Padding="6,10,14,10"
                             MinHeight="56"
+                            PreviewMouseLeftButtonDown="OnProviderHeadPreviewMouseLeftButtonDown"
+                            PreviewMouseMove="OnProviderHeadPreviewMouseMove"
                             MouseLeftButtonUp="OnProviderHeadMouseLeftButtonUp">
                         <Grid>
                             <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="16" />
                                 <ColumnDefinition Width="30" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
 
-                            <Border x:Name="Tile" Width="30" Height="30" CornerRadius="8" VerticalAlignment="Center">
+                            <Border x:Name="Grip"
+                                    Background="Transparent"
+                                    Cursor="SizeAll"
+                                    Opacity="0.55"
+                                    Margin="0,0,4,0"
+                                    ToolTip="Drag to reorder">
+                                <UniformGrid Columns="2" Rows="3" Width="7" Height="11" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                    <Ellipse Width="2.5" Height="2.5" Fill="{DynamicResource TextMutedBrush}" />
+                                    <Ellipse Width="2.5" Height="2.5" Fill="{DynamicResource TextMutedBrush}" />
+                                    <Ellipse Width="2.5" Height="2.5" Fill="{DynamicResource TextMutedBrush}" />
+                                    <Ellipse Width="2.5" Height="2.5" Fill="{DynamicResource TextMutedBrush}" />
+                                    <Ellipse Width="2.5" Height="2.5" Fill="{DynamicResource TextMutedBrush}" />
+                                    <Ellipse Width="2.5" Height="2.5" Fill="{DynamicResource TextMutedBrush}" />
+                                </UniformGrid>
+                            </Border>
+
+                            <Border x:Name="Tile" Grid.Column="1" Width="30" Height="30" CornerRadius="8" VerticalAlignment="Center">
                                 <Path x:Name="Icon" Width="17" Height="17" Stretch="Uniform" />
                             </Border>
 
-                            <StackPanel Grid.Column="1" Margin="12,0,10,0" VerticalAlignment="Center">
+                            <StackPanel Grid.Column="2" Margin="12,0,10,0" VerticalAlignment="Center">
                                 <TextBlock x:Name="Title" Text="{Binding DisplayName}" Style="{StaticResource RowTitle}" />
                                 <DockPanel Margin="0,2,0,0" LastChildFill="True">
                                     <Grid DockPanel.Dock="Left" Width="9" Height="9" Margin="0,0,6,0" VerticalAlignment="Center">
@@ -208,14 +192,14 @@
                                 </DockPanel>
                             </StackPanel>
 
-                            <CheckBox Grid.Column="2"
+                            <CheckBox Grid.Column="3"
                                       VerticalAlignment="Center"
                                       Style="{StaticResource PillSwitch}"
                                       IsChecked="{Binding IsEnabled, Mode=TwoWay}"
                                       AutomationProperties.Name="{Binding DisplayName}" />
 
                             <Button x:Name="Chevron"
-                                    Grid.Column="3"
+                                    Grid.Column="4"
                                     Width="20"
                                     Height="24"
                                     Margin="6,0,-4,0"
@@ -260,7 +244,7 @@
                             Visibility="Collapsed"
                             BorderThickness="0,1,0,0"
                             BorderBrush="{DynamicResource DividerBrush}"
-                            Padding="56,12,14,14">
+                            Padding="64,12,14,14">
                         <ContentControl x:Name="DrawerContent" Content="{Binding}" Focusable="False" />
                     </Border>
                 </StackPanel>
@@ -281,6 +265,12 @@
                     <DataTrigger.ExitActions>
                         <StopStoryboard BeginStoryboardName="Spin" />
                     </DataTrigger.ExitActions>
+                </DataTrigger>
+                <Trigger SourceName="Head" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Grip" Property="Opacity" Value="1" />
+                </Trigger>
+                <DataTrigger Binding="{Binding IsDragging}" Value="True">
+                    <Setter TargetName="Card" Property="Opacity" Value="0.5" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding HasConfig}" Value="True">
                     <Setter TargetName="Chevron" Property="Visibility" Value="Visible" />
@@ -346,7 +336,6 @@
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
@@ -375,61 +364,24 @@
                 </DockPanel>
             </Grid>
 
-            <Border Grid.Row="1"
-                    Margin="20,0,20,12"
-                    Padding="3"
-                    CornerRadius="10"
-                    Background="{DynamicResource SegmentBackgroundBrush}"
-                    BorderBrush="{DynamicResource DividerBrush}"
-                    BorderThickness="1">
-                <UniformGrid Columns="2">
-                    <RadioButton GroupName="SettingsTabs"
-                                 Style="{StaticResource SegmentButton}"
-                                 IsChecked="{Binding SelectedTabIndex, Converter={x:Static local:IndexToBoolConverter.Instance}, ConverterParameter=0}">
-                        <TextBlock>
-                            <Run Text="Providers" />
-                            <Run FontWeight="Medium" Foreground="{DynamicResource TextFaintBrush}"
-                                 Text="{Binding EnabledProviderCount, Mode=OneWay}" /><Run FontWeight="Medium" Foreground="{DynamicResource TextFaintBrush}"
-                                 Text="{Binding ProviderCount, Mode=OneWay, StringFormat='/{0}'}" />
-                        </TextBlock>
-                    </RadioButton>
-                    <RadioButton GroupName="SettingsTabs"
-                                 Content="General"
-                                 Style="{StaticResource SegmentButton}"
-                                 IsChecked="{Binding SelectedTabIndex, Converter={x:Static local:IndexToBoolConverter.Instance}, ConverterParameter=1}" />
-                </UniformGrid>
-            </Border>
-
-            <ScrollViewer Grid.Row="2" Margin="0,0,0,8">
-                <ScrollViewer.Style>
-                    <Style TargetType="ScrollViewer" BasedOn="{StaticResource SlimScrollViewer}">
-                        <Setter Property="Visibility" Value="Collapsed" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding SelectedTabIndex}" Value="0">
-                                <Setter Property="Visibility" Value="Visible" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </ScrollViewer.Style>
-                <ItemsControl Margin="20,0,20,12"
-                              Focusable="False"
-                              ItemsSource="{Binding Providers}"
-                              ItemTemplate="{StaticResource ProviderRow}" />
-            </ScrollViewer>
-
-            <ScrollViewer Grid.Row="2" Margin="0,0,0,8">
-                <ScrollViewer.Style>
-                    <Style TargetType="ScrollViewer" BasedOn="{StaticResource SlimScrollViewer}">
-                        <Setter Property="Visibility" Value="Collapsed" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding SelectedTabIndex}" Value="1">
-                                <Setter Property="Visibility" Value="Visible" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </ScrollViewer.Style>
+            <ScrollViewer Grid.Row="1" Margin="0,0,0,8" Style="{StaticResource SlimScrollViewer}">
                 <StackPanel Margin="20,0,20,12">
-                    <TextBlock Text="SYSTEM" Style="{StaticResource SectionLabel}" Margin="4,2,4,8" />
+                    <DockPanel Margin="4,2,4,8">
+                        <TextBlock DockPanel.Dock="Right" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextFaintBrush}">
+                            <Run Text="{Binding EnabledProviderCount, Mode=OneWay}" /><Run Text="{Binding ProviderCount, Mode=OneWay, StringFormat=' of {0} on'}" />
+                        </TextBlock>
+                        <TextBlock Text="PROVIDERS" Style="{StaticResource SectionLabel}" Margin="0" />
+                    </DockPanel>
+                    <ItemsControl x:Name="ProviderList"
+                                  Focusable="False"
+                                  AllowDrop="True"
+                                  Background="Transparent"
+                                  DragOver="OnProviderListDragOver"
+                                  Drop="OnProviderListDrop"
+                                  ItemsSource="{Binding Providers}"
+                                  ItemTemplate="{StaticResource ProviderRow}" />
+
+                    <TextBlock Text="SYSTEM" Style="{StaticResource SectionLabel}" />
                     <Border Style="{StaticResource CardRow}">
                         <DockPanel>
                             <CheckBox DockPanel.Dock="Right"
@@ -458,8 +410,6 @@
                             </StackPanel>
                         </DockPanel>
                     </Border>
-
-                    <TextBlock Text="AUTOMATION" Style="{StaticResource SectionLabel}" />
                     <Border Style="{StaticResource CardRow}">
                         <DockPanel>
                             <ComboBox DockPanel.Dock="Right"
@@ -495,7 +445,6 @@
                     </Border>
                 </StackPanel>
             </ScrollViewer>
-
         </Grid>
     </Border>
 </Window>

@@ -29,6 +29,7 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
         _orchestrator = orchestrator;
         _settings = settings;
         SyncEnabledProviders();
+        SyncProviderOrder();
         selectedTabIndex = FirstAvailableTabIndex;
         _displayNames = sources
             .Select(source => source.Profile)
@@ -43,6 +44,12 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
 
     [ObservableProperty]
     private string lastUpdated = "Never";
+
+    /// <summary>
+    /// Provider ids in the order the tabs appear, as arranged in Settings.
+    /// </summary>
+    [ObservableProperty]
+    private IReadOnlyList<string> tabOrder = TabProviderIds;
 
     [ObservableProperty]
     private ProviderPulseViewModel claude = new();
@@ -67,6 +74,12 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
 
     [ObservableProperty]
     private bool isRefreshing = true; // Start true to show spinner on initial load
+
+    /// <summary>
+    /// False until the first reading for an enabled provider arrives; the widget shows a full loading state until then.
+    /// </summary>
+    [ObservableProperty]
+    private bool hasLoaded;
 
     [ObservableProperty]
     private bool isClaudeEnabled;
@@ -98,7 +111,7 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
     private int AvailableTabIndex => IsTabAvailable(SelectedTabIndex) ? SelectedTabIndex : FirstAvailableTabIndex;
 
     private int FirstAvailableTabIndex =>
-        Enumerable.Range(0, TabProviderIds.Length).FirstOrDefault(IsTabAvailable);
+        TabOrder.Select(id => Array.IndexOf(TabProviderIds, id)).FirstOrDefault(IsTabAvailable);
 
     private bool IsTabAvailable(int index) => index switch
     {
@@ -116,6 +129,15 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
     public string SelectedProviderId => TabProviderIds[AvailableTabIndex];
 
     public void SelectFirstAvailableTab() => SelectedTabIndex = FirstAvailableTabIndex;
+
+    public void SyncProviderOrder()
+    {
+        var order = ProviderOrder.Apply(TabProviderIds, _settings.ProviderOrder);
+        if (!order.SequenceEqual(TabOrder))
+        {
+            TabOrder = order;
+        }
+    }
 
     private void SyncEnabledProviders()
     {
@@ -175,6 +197,7 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
         System.Windows.Application.Current.Dispatcher.BeginInvoke(() =>
         {
             SyncEnabledProviders();
+            SyncProviderOrder();
             if (!IsTabAvailable(SelectedTabIndex))
             {
                 SelectFirstAvailableTab();
@@ -222,6 +245,11 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
 
                 Providers.Clear();
                 foreach (var p in newProviders) Providers.Add(p);
+
+                if (newProviders.Count > 0)
+                {
+                    HasLoaded = true;
+                }
             }
 
             // Only notify SelectedProvider if the reference actually changed
