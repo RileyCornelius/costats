@@ -115,14 +115,7 @@ namespace costats.App.Services
 
         public void ShowSettings()
         {
-            _settingsWindow.CenterOnWorkArea();
-
-            if (!_settingsWindow.IsVisible)
-            {
-                _settingsWindow.Show();
-            }
-
-            _settingsWindow.Activate();
+            _settingsWindow.ShowCentered();
         }
 
         public void ShowWidget()

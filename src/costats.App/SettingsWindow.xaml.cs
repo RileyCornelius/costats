@@ -16,11 +16,34 @@ namespace costats.App
             DataContext = viewModel;
         }
 
-        public void CenterOnWorkArea()
+        public void ShowCentered()
         {
             var workArea = SystemParameters.WorkArea;
-            Left = (workArea.Width - Width) / 2 + workArea.Left;
-            Top = (workArea.Height - Height) / 2 + workArea.Top;
+            MaxHeight = workArea.Height;
+            if (!IsVisible)
+            {
+                Show();
+            }
+
+            UpdateLayout();
+            Left = (workArea.Width - ActualWidth) / 2 + workArea.Left;
+            Top = (workArea.Height - ActualHeight) / 2 + workArea.Top;
+            Activate();
+        }
+
+        private void OnSizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (!IsVisible || e.NewSize.Height <= e.PreviousSize.Height)
+            {
+                return;
+            }
+
+            var workArea = SystemParameters.WorkArea;
+            var maxTop = Math.Max(workArea.Top, workArea.Bottom - e.NewSize.Height);
+            if (Left >= workArea.Left && Left < workArea.Right && Top > maxTop && Top < workArea.Bottom)
+            {
+                Top = maxTop;
+            }
         }
 
         private void OnHeaderMouseLeftButtonDown(object sender, MouseButtonEventArgs e)

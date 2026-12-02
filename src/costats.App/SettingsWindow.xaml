@@ -5,14 +5,15 @@
         xmlns:views="clr-namespace:costats.App.Views"
         Title="Settings"
         Width="400"
-        Height="520"
+        SizeToContent="Height"
         WindowStyle="None"
         ResizeMode="NoResize"
         ShowInTaskbar="False"
         Topmost="True"
         AllowsTransparency="True"
         Background="Transparent"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen"
+        SizeChanged="OnSizeChanged">
 
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="0"
@@ -87,7 +88,7 @@
             <Setter Property="FontSize" Value="11" />
             <Setter Property="Margin" Value="0,2,0,0" />
             <Setter Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
-            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
 
         <Style x:Key="HelpText" TargetType="TextBlock">

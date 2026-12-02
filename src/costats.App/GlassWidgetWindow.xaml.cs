@@ -196,14 +196,7 @@ namespace costats.App
 
         private void OnSettingsClick(object sender, RoutedEventArgs e)
         {
-            _settingsWindow.CenterOnWorkArea();
-
-            if (!_settingsWindow.IsVisible)
-            {
-                _settingsWindow.Show();
-            }
-
-            _settingsWindow.Activate();
+            _settingsWindow.ShowCentered();
         }
 
         private void OnUsageLinkNavigate(object sender, RequestNavigateEventArgs e)
