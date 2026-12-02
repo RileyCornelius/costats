@@ -136,6 +136,8 @@ jobs:
 
       - name: Generate changelog
         id: changelog
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
         run: |
           echo "## What's Changed" > CHANGELOG.md
           echo "" >> CHANGELOG.md
