@@ -24,6 +24,7 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
     private readonly AppSettings _settings;
     private readonly IDisposable _subscription;
     private readonly Dictionary<string, ProviderPulseViewModel> _providersById;
+    private PulseState? _latestPulse;
 
     public PulseViewModel(IPulseOrchestrator orchestrator, AppSettings settings, IEnumerable<ISignalSource> sources)
     {
@@ -133,6 +134,23 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
             CompactTotalMonthTokensText = string.Empty;
             TotalCostTooltip = string.Empty;
         }
+
+        UpdateLoadingState();
+    }
+
+    private void UpdateLoadingState()
+    {
+        if (_latestPulse is not { } pulse)
+        {
+            return;
+        }
+
+        if (!HasLoaded)
+        {
+            HasLoaded = Providers.Count > 0 && Providers.All(provider => provider.HasCompletedCheck);
+        }
+
+        IsRefreshing = pulse.IsRefreshing || (!HasLoaded && pulse.Errors.Count == 0);
     }
 
     public async Task RefreshForOpenSilentlyAsync()
@@ -167,12 +185,7 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
         }
         catch (Exception ex)
         {
-            // Log but don't crash - refresh failures should not take down the app
             System.Diagnostics.Debug.WriteLine($"Refresh failed: {ex.Message}");
-        }
-        finally
-        {
-            // Ensure loading indicator is hidden even if orchestrator doesn't publish
             IsRefreshing = false;
         }
     }
@@ -191,16 +204,8 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
                 }
             }
 
+            _latestPulse = value;
             SyncSettings();
-            if (!HasLoaded)
-            {
-                HasLoaded = Providers.Any(provider => value.Providers.ContainsKey(provider.ProviderId));
-            }
-
-            if (HasLoaded || value.Trigger != RefreshTrigger.Silent)
-            {
-                IsRefreshing = value.IsRefreshing;
-            }
         });
     }
 

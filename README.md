@@ -3,12 +3,14 @@
 A lightweight Windows tray app that shows live status, plus token usage and spend, for AI coding providers like Codex and Claude Code, optionally GitHub Copilot, Cursor, and Google Antigravity.
 
 <p align="center">
-  <img src="assets/app.png" alt="costats app screenshot" height="420" />
+  <img src="assets/app.png" alt="costats widget with five provider rows and 30-day cost totals" width="360" />
+  <br />
+  <em>Sample usage data.</em>
 </p>
 
 ## What it shows
-- Session and weekly utilization with reset timers and pace indicators.
-- Daily tokens + cost and 30-day rolling tokens + cost.
+- Usage limits and reset times for each provider.
+- Daily and 30-day token and cost totals. Expand a provider row to see its totals.
 - Overage or credit balance when available.
 - One-tap tray widget and a global hotkey (`Ctrl+Alt+U`).
 
@@ -27,6 +29,7 @@ Portable installs now auto-check for updates in the background on startup and st
 - Click the tray icon to open the widget.
 - Press `Ctrl+Alt+U` to toggle the widget (configurable).
 - Open Settings to set refresh interval or start at login.
+- In **Settings > Providers**, expand a provider row to find its usage link.
 
 ## Configuration
 Settings are stored at:

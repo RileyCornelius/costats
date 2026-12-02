@@ -13,6 +13,7 @@ namespace costats.App
         private const double WidgetMargin = 12;
         private const double EstimatedWidgetHeight = 560;
         private const int WM_WINDOWPOSCHANGING = 0x0046;
+        private const int DWMWA_CLOAK = 13;
         private const uint SWP_NOSIZE = 0x0001;
         private const uint SWP_NOMOVE = 0x0002;
         private const uint SWP_NOZORDER = 0x0004;
@@ -22,6 +23,9 @@ namespace costats.App
         private readonly TaskbarPositionService _taskbarPosition;
         private HwndSource? _hwndSource;
         private bool _isUserPositioned;
+        private bool _cloakUntilRendered;
+        private int _revealGeneration;
+        private EventHandler? _pendingRevealHandler;
 
         public GlassWidgetWindow(
             PulseViewModel viewModel,
@@ -37,8 +41,34 @@ namespace costats.App
             CardHost.IsTopAnchored = _taskbarPosition.GetWidgetPlacement(Width, EstimatedWidgetHeight, WidgetMargin).IsTopAnchored;
 
             SourceInitialized += OnSourceInitialized;
+            IsVisibleChanged += OnIsVisibleChanged;
             MouseLeftButtonDown += OnMouseLeftButtonDown;
             Deactivated += OnDeactivated;
+        }
+
+        public void ShowDocked()
+        {
+            DockToTaskbar();
+
+            if (IsVisible)
+            {
+                Activate();
+                return;
+            }
+
+            var generation = PrepareCloakedReveal();
+            Show();
+
+            if (IsVisible && generation == _revealGeneration)
+            {
+                ScheduleUncloakAfterRender(generation);
+                Activate();
+                Focus();
+            }
+            else
+            {
+                CancelCloakedReveal();
+            }
         }
 
         public void DockToTaskbar()
@@ -46,6 +76,14 @@ namespace costats.App
             _isUserPositioned = false;
 
             MaxHeight = Math.Max(0.0, SystemParameters.WorkArea.Height - WidgetMargin * 2);
+            if (!IsVisible)
+            {
+                // WPF defers DataContext binding activation on hidden windows until LayoutUpdated fires.
+                CardHost.Measure(new Size(Width, MaxHeight));
+                CardHost.Arrange(new Rect(0, 0, Width, CardHost.DesiredSize.Height));
+                CardHost.UpdateLayout();
+            }
+
             CardHost.Measure(new Size(Width, MaxHeight));
             var height = CardHost.DesiredSize.Height > 0 ? CardHost.DesiredSize.Height : EstimatedWidgetHeight;
             var placement = _taskbarPosition.GetWidgetPlacement(Width, height, WidgetMargin);
@@ -67,6 +105,7 @@ namespace costats.App
 
         protected override void OnClosed(EventArgs e)
         {
+            CancelCloakedReveal();
             _hwndSource?.RemoveHook(WndProc);
             _hwndSource = null;
             base.OnClosed(e);
@@ -76,6 +115,86 @@ namespace costats.App
         {
             _hwndSource = PresentationSource.FromVisual(this) as HwndSource;
             _hwndSource?.AddHook(WndProc);
+
+            if (_cloakUntilRendered)
+            {
+                SetCloak(true);
+            }
+        }
+
+        private void OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            if (!IsVisible)
+            {
+                CancelCloakedReveal();
+            }
+        }
+
+        private int PrepareCloakedReveal()
+        {
+            CancelCloakedReveal();
+
+            var generation = ++_revealGeneration;
+            _cloakUntilRendered = true;
+            SetCloak(true);
+            return generation;
+        }
+
+        private void ScheduleUncloakAfterRender(int generation)
+        {
+            // Wait two CompositionTarget.Rendering ticks so the layered surface commits the new frame before uncloaking.
+            var remainingTicks = 2;
+            _pendingRevealHandler = (_, _) =>
+            {
+                if (generation != _revealGeneration || !IsVisible)
+                {
+                    CancelCloakedReveal();
+                    return;
+                }
+
+                if (--remainingTicks > 0)
+                {
+                    return;
+                }
+
+                DetachRevealHandler();
+                _cloakUntilRendered = false;
+                SetCloak(false);
+            };
+            CompositionTarget.Rendering += _pendingRevealHandler;
+        }
+
+        private void CancelCloakedReveal()
+        {
+            _revealGeneration++;
+            DetachRevealHandler();
+
+            if (_cloakUntilRendered)
+            {
+                _cloakUntilRendered = false;
+                SetCloak(false);
+            }
+        }
+
+        private void DetachRevealHandler()
+        {
+            if (_pendingRevealHandler is not null)
+            {
+                CompositionTarget.Rendering -= _pendingRevealHandler;
+                _pendingRevealHandler = null;
+            }
+        }
+
+        private void SetCloak(bool cloak)
+        {
+            var hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd == IntPtr.Zero)
+            {
+                return;
+            }
+
+            var value = cloak ? 1 : 0;
+            _ = DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, ref value, sizeof(int));
         }
 
         private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -170,6 +289,13 @@ namespace costats.App
         {
             _settingsWindow.ShowCentered();
         }
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(
+            IntPtr hwnd,
+            int dwAttribute,
+            ref int pvAttribute,
+            int cbAttribute);
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);

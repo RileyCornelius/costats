@@ -207,7 +207,9 @@
                                     Margin="6,0,-4,0"
                                     Cursor="Hand"
                                     Command="{Binding ToggleExpandedCommand}"
-                                    FocusVisualStyle="{StaticResource SettingsFocusVisual}"
+                                    Focusable="False"
+                                    IsTabStop="False"
+                                    FocusVisualStyle="{x:Null}"
                                     AutomationProperties.Name="{Binding DisplayName, StringFormat='Show {0} settings'}">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">

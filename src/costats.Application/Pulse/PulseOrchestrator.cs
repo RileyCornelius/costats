@@ -1,4 +1,5 @@
 using costats.Application.Abstractions;
+using costats.Application.Settings;
 using costats.Core.Pulse;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -14,14 +15,16 @@ public sealed class PulseOrchestrator : BackgroundService, IPulseOrchestrator
     private readonly PulseBroadcaster _broadcaster;
     private readonly IPulseSnapshotWriter _snapshotWriter;
     private readonly ILogger<PulseOrchestrator> _logger;
-    private readonly TimeSpan _initialProviderTimeout;
+    private readonly AppSettings _settings;
+    private readonly TimeSpan _providerWait;
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
+    private readonly HashSet<string> _pendingProviders = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _intervalLock = new();
 
     private TimeSpan _refreshInterval;
     private CancellationTokenSource? _timerCts;
     private PulseState? _lastState;
-    private bool _hasSuccessfulLoad;
+    private bool _hasCompletedRefresh;
 
     public PulseOrchestrator(
         IEnumerable<ISignalSource> sources,
@@ -30,7 +33,8 @@ public sealed class PulseOrchestrator : BackgroundService, IPulseOrchestrator
         PulseBroadcaster broadcaster,
         IPulseSnapshotWriter snapshotWriter,
         IOptions<PulseOptions> options,
-        ILogger<PulseOrchestrator> logger)
+        ILogger<PulseOrchestrator> logger,
+        AppSettings settings)
     {
         _sources = sources;
         _selector = selector;
@@ -38,8 +42,9 @@ public sealed class PulseOrchestrator : BackgroundService, IPulseOrchestrator
         _broadcaster = broadcaster;
         _snapshotWriter = snapshotWriter;
         _refreshInterval = options.Value.RefreshInterval;
-        _initialProviderTimeout = options.Value.InitialProviderTimeout;
+        _providerWait = options.Value.ProviderWait;
         _logger = logger;
+        _settings = settings;
     }
 
     public IObservable<PulseState> PulseStream => _broadcaster;
@@ -60,33 +65,34 @@ public sealed class PulseOrchestrator : BackgroundService, IPulseOrchestrator
         await _refreshGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (ShouldShowShimmer(trigger))
+            if (ShouldShowLoading(trigger))
             {
                 PublishRefreshing(trigger);
             }
 
             var byProvider = _sources
-                .GroupBy(source => source.Profile.ProviderId)
-                .ToDictionary(group => group.Key, group => (IReadOnlyList<ISignalSource>)group.ToList());
+                .Where(source => _settings.IsProviderEnabled(source.Profile.ProviderId))
+                .GroupBy(source => source.Profile.ProviderId, StringComparer.OrdinalIgnoreCase);
 
-            var errors = new List<string>();
-
-            // Keep provider reads sequential to avoid overlapping heavy file scans.
             var providerReads = new Dictionary<string, ProviderReading>(StringComparer.OrdinalIgnoreCase);
-            foreach (var (providerId, providerSources) in byProvider)
+            foreach (var providerSources in byProvider)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var reading = _hasSuccessfulLoad
-                    ? await _selector.SelectAsync(providerId, providerSources, cancellationToken).ConfigureAwait(false)
-                    : await ReadInitialProviderAsync(providerId, providerSources, cancellationToken).ConfigureAwait(false);
+                var providerId = providerSources.Key;
+                var reading = await ReadProviderAsync(providerId, providerSources.ToList(), cancellationToken).ConfigureAwait(false);
                 providerReads[providerId] = reading;
+
+                if (!_hasCompletedRefresh)
+                {
+                    var progress = new Dictionary<string, ProviderReading>(providerReads, StringComparer.OrdinalIgnoreCase);
+                    PublishState(new PulseState(progress, _clock.UtcNow, [], true, trigger));
+                }
             }
 
-            var state = new PulseState(providerReads, _clock.UtcNow, errors, false, trigger);
-            _lastState = state;
-            _hasSuccessfulLoad = true;
-            _broadcaster.Publish(state);
-            await _snapshotWriter.WriteAsync(state, cancellationToken).ConfigureAwait(false);
+            var state = new PulseState(providerReads, _clock.UtcNow, [], false, trigger);
+            _hasCompletedRefresh = true;
+            PublishState(state);
+            await WriteSnapshotAsync(state, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -97,8 +103,7 @@ public sealed class PulseOrchestrator : BackgroundService, IPulseOrchestrator
                 new[] { ex.Message },
                 IsRefreshing: false,
                 trigger);
-            _lastState ??= state;
-            _broadcaster.Publish(state);
+            PublishState(state);
         }
         finally
         {
@@ -106,32 +111,103 @@ public sealed class PulseOrchestrator : BackgroundService, IPulseOrchestrator
         }
     }
 
-    private async Task<ProviderReading> ReadInitialProviderAsync(
+    private async Task<ProviderReading> ReadProviderAsync(
         string providerId,
         IReadOnlyList<ISignalSource> sources,
         CancellationToken cancellationToken)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(_initialProviderTimeout);
-        var startupToken = timeout.Token;
+        var previous = _lastState?.Providers.GetValueOrDefault(providerId);
+        if (_pendingProviders.Contains(providerId))
+        {
+            return previous ?? CreateTimedOutReading();
+        }
+
+        var read = Task.Run(() => _selector.SelectAsync(providerId, sources, cancellationToken), cancellationToken);
+        try
+        {
+            var reading = await read.WaitAsync(_providerWait, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            return reading;
+        }
+        catch (TimeoutException) when (!read.IsFaulted)
+        {
+            _logger.LogInformation("Usage check for {ProviderId} exceeded its {ProviderWait} wait limit", providerId, _providerWait);
+            TrackPendingRead(providerId, read, previous, cancellationToken);
+            return previous is null
+                ? CreateTimedOutReading()
+                : previous with
+                {
+                    StatusSummary = "Usage check still running",
+                    Alert = ReadingAlert.CheckInProgress
+                };
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            TrackPendingRead(providerId, read, previous, cancellationToken);
+            throw;
+        }
+    }
+
+    private ProviderReading CreateTimedOutReading() =>
+        new(null, null, "Usage check timed out", _clock.UtcNow,
+            ReadingConfidence.Unknown, ReadingSource.Unknown, ReadingAlert.QuotaUnavailable);
+
+    private void TrackPendingRead(string providerId, Task<ProviderReading> read, ProviderReading? previous, CancellationToken cancellationToken)
+    {
+        _pendingProviders.Add(providerId);
+        _ = PublishCompletedReadAsync(providerId, read, previous, cancellationToken);
+    }
+
+    private async Task PublishCompletedReadAsync(
+        string providerId, Task<ProviderReading> read, ProviderReading? previous, CancellationToken cancellationToken)
+    {
+        ProviderReading? reading;
+        try
+        {
+            reading = await read.ConfigureAwait(false);
+            if (cancellationToken.IsCancellationRequested)
+            {
+                reading = previous;
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            reading = previous;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Usage check failed for {ProviderId}", providerId);
+            reading = (previous ?? new ProviderReading(null, null, null, _clock.UtcNow,
+                ReadingConfidence.Unknown, ReadingSource.Unknown)) with
+            {
+                StatusSummary = "Usage check failed",
+                Alert = ReadingAlert.QuotaUnavailable
+            };
+        }
 
         try
         {
-            var read = Task.Run(() => _selector.SelectAsync(providerId, sources, startupToken), startupToken);
-            var reading = await read.WaitAsync(startupToken).ConfigureAwait(false);
-            startupToken.ThrowIfCancellationRequested();
-            return reading;
+            await _refreshGate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                _pendingProviders.Remove(providerId);
+                if (reading is not null && _settings.IsProviderEnabled(providerId))
+                {
+                    var state = PublishProviderReading(providerId, reading);
+                    await WriteSnapshotAsync(state, cancellationToken).ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                _refreshGate.Release();
+            }
         }
-        catch (OperationCanceledException) when (startupToken.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        catch (ObjectDisposedException)
         {
-            _logger.LogWarning("Initial usage check for {ProviderId} timed out after {Timeout}", providerId, _initialProviderTimeout);
-            return new ProviderReading(
-                Usage: null,
-                Identity: null,
-                StatusSummary: "Usage check timed out",
-                CapturedAt: _clock.UtcNow,
-                Confidence: ReadingConfidence.Unknown,
-                Source: ReadingSource.Unknown);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not publish usage for {ProviderId}", providerId);
         }
     }
 
@@ -149,6 +225,11 @@ public sealed class PulseOrchestrator : BackgroundService, IPulseOrchestrator
 
         try
         {
+            if (!_settings.IsProviderEnabled(providerId) || _pendingProviders.Contains(providerId))
+            {
+                return;
+            }
+
             var providerSources = _sources
                 .Where(s => s.Profile.ProviderId.Equals(providerId, StringComparison.OrdinalIgnoreCase))
                 .ToList();
@@ -159,22 +240,10 @@ public sealed class PulseOrchestrator : BackgroundService, IPulseOrchestrator
                 return;
             }
 
-            var reading = await _selector.SelectAsync(providerId, providerSources, cancellationToken).ConfigureAwait(false);
+            var reading = await ReadProviderAsync(providerId, providerSources, cancellationToken).ConfigureAwait(false);
+            PublishProviderReading(providerId, reading);
 
-            // Merge with existing state
-            var existingProviders = _lastState?.Providers
-                ?? new Dictionary<string, ProviderReading>(StringComparer.OrdinalIgnoreCase);
-
-            var updatedProviders = new Dictionary<string, ProviderReading>(existingProviders, StringComparer.OrdinalIgnoreCase)
-            {
-                [providerId] = reading
-            };
-
-            var state = new PulseState(updatedProviders, _clock.UtcNow, Array.Empty<string>(), false, RefreshTrigger.Silent);
-            _lastState = state;
-            _broadcaster.Publish(state);
-
-            _logger.LogDebug("Silent refresh completed for {ProviderId}", providerId);
+            _logger.LogDebug("Silent refresh updated {ProviderId}", providerId);
         }
         catch (Exception ex)
         {
@@ -184,6 +253,46 @@ public sealed class PulseOrchestrator : BackgroundService, IPulseOrchestrator
         finally
         {
             _refreshGate.Release();
+        }
+    }
+
+    private PulseState PublishProviderReading(string providerId, ProviderReading reading)
+    {
+        var providers = new Dictionary<string, ProviderReading>(
+            _lastState?.Providers ?? new Dictionary<string, ProviderReading>(),
+            StringComparer.OrdinalIgnoreCase)
+        {
+            [providerId] = reading
+        };
+
+        var state = new PulseState(providers, _clock.UtcNow, [], false, RefreshTrigger.Silent);
+        PublishState(state);
+        return state;
+    }
+
+    private void PublishState(PulseState state)
+    {
+        _lastState = state;
+        _broadcaster.Publish(state);
+    }
+
+    private async Task WriteSnapshotAsync(PulseState state, CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        try
+        {
+            await _snapshotWriter.WriteAsync(state, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not save the usage snapshot");
         }
     }
 
@@ -229,9 +338,9 @@ public sealed class PulseOrchestrator : BackgroundService, IPulseOrchestrator
         }
     }
 
-    private bool ShouldShowShimmer(RefreshTrigger trigger)
+    private bool ShouldShowLoading(RefreshTrigger trigger)
     {
-        return trigger == RefreshTrigger.Manual || (trigger == RefreshTrigger.Initial && !_hasSuccessfulLoad);
+        return trigger == RefreshTrigger.Manual || (trigger == RefreshTrigger.Initial && !_hasCompletedRefresh);
     }
 
     private void PublishRefreshing(RefreshTrigger trigger)

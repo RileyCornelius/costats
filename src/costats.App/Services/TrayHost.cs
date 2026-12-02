@@ -127,14 +127,7 @@ namespace costats.App.Services
                 _viewModel.SyncSettings();
             }
 
-            PositionWidget();
-
-            if (!wasVisible)
-            {
-                _widgetWindow.Show();
-            }
-
-            _widgetWindow.Activate();
+            _widgetWindow.ShowDocked();
 
             if (!wasVisible)
             {

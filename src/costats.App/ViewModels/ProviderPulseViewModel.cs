@@ -17,6 +17,8 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
 
     public string DisplayName { get; }
 
+    public bool HasCompletedCheck { get; private set; }
+
     [ObservableProperty]
     private bool isExpanded;
 
@@ -74,6 +76,20 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
         _ => "Weekly"
     };
 
+    public string CompactSessionTag => ProviderId.ToLowerInvariant() switch
+    {
+        "copilot" => "Premium",
+        "cursor" => "Models",
+        _ => "5h"
+    };
+
+    public string CompactWeekTag => ProviderId.ToLowerInvariant() switch
+    {
+        "copilot" => "Chat",
+        "cursor" => "API",
+        _ => "7d"
+    };
+
     public string CompactSessionValue => FormatCompactUsage(SessionUsageLabel);
 
     public string CompactWeekValue => FormatCompactUsage(WeekUsageLabel);
@@ -119,24 +135,6 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
         }
     }
 
-    public string OverviewTooltip
-    {
-        get
-        {
-            var title = string.IsNullOrWhiteSpace(PlanText) ? DisplayName : $"{DisplayName} ({PlanText})";
-            var details = $"{title}{Environment.NewLine}{UsageDetails}";
-            if (!ShowsCost)
-            {
-                return details;
-            }
-
-            return $"{details}{Environment.NewLine}" +
-                   $"Today: {UsageFormatter.FormatCurrency(TodayCostUsd)} ({UsageFormatter.FormatTokenCount(TodayTokensCount)} tokens){Environment.NewLine}" +
-                   $"Last 7 days: {UsageFormatter.FormatCurrency(WeekCostUsd)} ({UsageFormatter.FormatTokenCount(WeekTokensCount)} tokens){Environment.NewLine}" +
-                   $"Last 30 days: {UsageFormatter.FormatCurrency(MonthCostUsd)} ({UsageFormatter.FormatTokenCount(MonthTokensCount)} tokens)";
-        }
-    }
-
     private static void AddWindowTooltipLine(List<string> lines, string label, string usageLabel, string resetText)
     {
         var hasUsage = !string.IsNullOrWhiteSpace(usageLabel) && usageLabel != "--";
@@ -168,6 +166,7 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
         }
 
         _reading = reading;
+        HasCompletedCheck |= reading.Alert != ReadingAlert.CheckInProgress;
         StatusSummary = FormatStatusSummary(reading);
         PlanText = reading.Identity?.Plan ?? string.Empty;
         NeedsSignIn = reading.Alert == ReadingAlert.SignInRequired;
@@ -184,6 +183,11 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
         PopulateWeekMetrics(reading);
         PopulateExtraUsage(reading);
         PopulateCostData(reading);
+        if (!ShowsCost)
+        {
+            IsExpanded = false;
+        }
+
         OnPropertyChanged(string.Empty);
     }
 
