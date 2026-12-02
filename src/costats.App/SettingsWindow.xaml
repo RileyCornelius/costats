@@ -110,6 +110,7 @@
                 <StackPanel>
                     <Border x:Name="Head"
                             Background="Transparent"
+                            Cursor="Hand"
                             CornerRadius="10"
                             Padding="6,10,14,10"
                             MinHeight="56"
@@ -205,10 +206,9 @@
                                     Height="24"
                                     Margin="6,0,-4,0"
                                     Cursor="Hand"
-                                    Visibility="Hidden"
                                     Command="{Binding ToggleExpandedCommand}"
                                     FocusVisualStyle="{StaticResource SettingsFocusVisual}"
-                                    AutomationProperties.Name="Show settings">
+                                    AutomationProperties.Name="{Binding DisplayName, StringFormat='Show {0} settings'}">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border Background="Transparent" CornerRadius="6">
@@ -246,7 +246,20 @@
                             BorderThickness="0,1,0,0"
                             BorderBrush="{DynamicResource DividerBrush}"
                             Padding="64,12,14,14">
-                        <ContentControl x:Name="DrawerContent" Content="{Binding}" Focusable="False" />
+                        <StackPanel>
+                            <TextBlock FontSize="12">
+                                <Hyperlink NavigateUri="{Binding UsageLinkUri}"
+                                           RequestNavigate="OnHyperlinkRequestNavigate"
+                                           Foreground="{DynamicResource HyperlinkBrush}">
+                                    <Run Text="{Binding UsageLinkText, Mode=OneWay}" />
+                                </Hyperlink>
+                            </TextBlock>
+                            <ContentControl x:Name="DrawerContent"
+                                            Content="{Binding}"
+                                            Focusable="False"
+                                            Margin="0,10,0,0"
+                                            Visibility="{Binding HasTokenConfig, Converter={x:Static local:BoolToVisibilityConverter.Instance}}" />
+                        </StackPanel>
                     </Border>
                 </StackPanel>
             </Border>
@@ -269,28 +282,14 @@
                 </DataTrigger>
                 <Trigger SourceName="Head" Property="IsMouseOver" Value="True">
                     <Setter TargetName="Grip" Property="Opacity" Value="1" />
+                    <Setter TargetName="Head" Property="Background" Value="{DynamicResource SettingsCardHoverBrush}" />
                 </Trigger>
                 <DataTrigger Binding="{Binding IsDragging}" Value="True">
                     <Setter TargetName="Card" Property="Opacity" Value="0.5" />
                 </DataTrigger>
-                <DataTrigger Binding="{Binding HasConfig}" Value="True">
-                    <Setter TargetName="Chevron" Property="Visibility" Value="Visible" />
-                    <Setter TargetName="Head" Property="Cursor" Value="Hand" />
-                </DataTrigger>
-                <MultiDataTrigger>
-                    <MultiDataTrigger.Conditions>
-                        <Condition Binding="{Binding HasConfig}" Value="True" />
-                        <Condition Binding="{Binding IsMouseOver, ElementName=Head}" Value="True" />
-                    </MultiDataTrigger.Conditions>
-                    <Setter TargetName="Head" Property="Background" Value="{DynamicResource SettingsCardHoverBrush}" />
-                </MultiDataTrigger>
-                <MultiDataTrigger>
-                    <MultiDataTrigger.Conditions>
-                        <Condition Binding="{Binding HasConfig}" Value="True" />
-                        <Condition Binding="{Binding IsExpanded}" Value="True" />
-                    </MultiDataTrigger.Conditions>
+                <DataTrigger Binding="{Binding IsExpanded}" Value="True">
                     <Setter TargetName="Drawer" Property="Visibility" Value="Visible" />
-                </MultiDataTrigger>
+                </DataTrigger>
                 <DataTrigger Binding="{Binding ConfigKind}" Value="RequiredToken">
                     <Setter TargetName="DrawerContent" Property="ContentTemplate" Value="{StaticResource RequiredTokenDrawer}" />
                 </DataTrigger>
@@ -367,12 +366,7 @@
 
             <ScrollViewer Grid.Row="1" Margin="0,0,0,8" Style="{StaticResource SlimScrollViewer}">
                 <StackPanel Margin="20,0,20,12">
-                    <DockPanel Margin="4,2,4,8">
-                        <TextBlock DockPanel.Dock="Right" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextFaintBrush}">
-                            <Run Text="{Binding EnabledProviderCount, Mode=OneWay}" /><Run Text="{Binding ProviderCount, Mode=OneWay, StringFormat=' of {0} on'}" />
-                        </TextBlock>
-                        <TextBlock Text="PROVIDERS" Style="{StaticResource SectionLabel}" Margin="0" />
-                    </DockPanel>
+                    <TextBlock Text="PROVIDERS" Style="{StaticResource SectionLabel}" Margin="4,2,4,8" />
                     <ItemsControl x:Name="ProviderList"
                                   Focusable="False"
                                   AllowDrop="True"
@@ -417,21 +411,6 @@
                                       Width="130"
                                       VerticalAlignment="Center"
                                       Style="{StaticResource SettingsComboBox}"
-                                      ItemsSource="{Binding DisplayModeOptions}"
-                                      SelectedItem="{Binding SelectedDisplayModeOption}"
-                                      AutomationProperties.Name="Display style" />
-                            <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
-                                <TextBlock Text="Display style" Style="{StaticResource RowTitle}" />
-                                <TextBlock Text="Show one provider per tab or all at once" Style="{StaticResource RowSubtitle}" />
-                            </StackPanel>
-                        </DockPanel>
-                    </Border>
-                    <Border Style="{StaticResource CardRow}">
-                        <DockPanel>
-                            <ComboBox DockPanel.Dock="Right"
-                                      Width="130"
-                                      VerticalAlignment="Center"
-                                      Style="{StaticResource SettingsComboBox}"
                                       ItemsSource="{Binding RefreshOptions}"
                                       SelectedItem="{Binding SelectedRefreshOption}"
                                       AutomationProperties.Name="Refresh interval" />
@@ -452,7 +431,7 @@
                                     IsEnabled="{Binding IsCheckingForUpdates, Converter={x:Static local:BoolNegationConverter.Instance}}"
                                     Style="{StaticResource SettingsButton}" />
                             <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
-                                <TextBlock Text="{Binding Version, StringFormat='costats {0}'}" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="{Binding Version, StringFormat='Version {0}'}" Style="{StaticResource RowTitle}" />
                                 <TextBlock Text="{Binding UpdateStatusText}"
                                            Style="{StaticResource RowSubtitle}"
                                            Visibility="{Binding UpdateStatusText, Converter={x:Static local:StringToVisibilityConverter.Instance}}" />

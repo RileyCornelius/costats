@@ -19,15 +19,33 @@ public sealed class JsonSettingsStoreTests : IDisposable
             new AppSettings
             {
                 ClaudeEnabled = false,
-                RefreshMinutes = 10,
-                WidgetDisplayMode = WidgetDisplayMode.Overview
+                RefreshMinutes = 10
             },
             CancellationToken.None);
         var loaded = await store.LoadAsync(CancellationToken.None);
 
         Assert.False(loaded.ClaudeEnabled);
         Assert.Equal(10, loaded.RefreshMinutes);
-        Assert.Equal(WidgetDisplayMode.Overview, loaded.WidgetDisplayMode);
+    }
+
+    [Theory]
+    [InlineData("\"Tabbed\"")]
+    [InlineData("\"Overview\"")]
+    [InlineData("0")]
+    public async Task LoadAsync_ThenSaveAsync_RemovesLegacyDisplayMode(string legacyMode)
+    {
+        Directory.CreateDirectory(_directory);
+        await File.WriteAllTextAsync(SettingsPath, $$"""
+            { "widgetDisplayMode": {{legacyMode}}, "refreshMinutes": 3, "providerOrder": ["codex", "claude"] }
+            """);
+
+        var store = new JsonSettingsStore(SettingsPath);
+        var settings = await store.LoadAsync(CancellationToken.None);
+        await store.SaveAsync(settings, CancellationToken.None);
+
+        Assert.Equal(3, settings.RefreshMinutes);
+        Assert.Equal(["codex", "claude"], settings.ProviderOrder);
+        Assert.DoesNotContain("widgetDisplayMode", await File.ReadAllTextAsync(SettingsPath));
     }
 
     [Fact]

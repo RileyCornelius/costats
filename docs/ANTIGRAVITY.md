@@ -19,7 +19,7 @@ in order:
 
 costats never reads, refreshes or sends an OAuth token itself.
 
-When neither source answers, the tab keeps the last reading, labels it
+When neither source answers, the widget keeps the last reading, labels it
 `Antigravity unavailable · last read …`, and counts any bucket whose reset time has passed as
 full again.
 
@@ -254,4 +254,4 @@ none of the three.
 - **"Antigravity returned no quota data"**: a server answered but neither request held quota.
   The local protocol may have changed in a new Antigravity build.
 
-The tab icon comes from [Lobe Icons](https://github.com/lobehub/lobe-icons).
+The provider icon comes from [Lobe Icons](https://github.com/lobehub/lobe-icons).

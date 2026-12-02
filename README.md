@@ -63,8 +63,8 @@ Setup and troubleshooting details in [docs/CURSOR.md](docs/CURSOR.md).
 ## Antigravity
 1. Open **Settings → Providers** and turn on **Antigravity**.
 2. Either sign in to the `agy` CLI once (run `agy` in a terminal), or keep the Antigravity desktop app or IDE running. The CLI alone is enough, including when T3 Code drives it: costats runs `agy -p /usage` at most every 4 minutes. If you signed in only through T3 Code, sign in to the standalone `agy` once too.
-3. The tab shows the Gemini subscription's 5-hour and weekly limits.
-4. When neither source answers, the tab keeps the last reading and marks it as stale.
+3. The widget shows the Gemini subscription's 5-hour and weekly limits.
+4. When neither source answers, the widget keeps the last reading and marks it as stale.
 5. Both sources are undocumented and may break without notice.
 
 Details in [docs/ANTIGRAVITY.md](docs/ANTIGRAVITY.md).

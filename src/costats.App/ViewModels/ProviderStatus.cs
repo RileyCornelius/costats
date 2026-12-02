@@ -47,6 +47,7 @@ internal static class ProviderStatus
 
         return reading switch
         {
+            { Alert: ReadingAlert.CheckInProgress } => (ProviderStatusKind.Busy, "Checking…"),
             { Alert: ReadingAlert.SignInRequired } => (ProviderStatusKind.Warn, reading.StatusSummary ?? "Sign-in expired"),
             { Alert: ReadingAlert.QuotaUnavailable } => (ProviderStatusKind.Warn, reading.StatusSummary ?? "Usage unavailable"),
             { Usage: null } => (ProviderStatusKind.Warn, reading.StatusSummary ?? "No usage data yet"),

@@ -8,8 +8,6 @@
              TextOptions.TextRenderingMode="Auto">
 
     <UserControl.Resources>
-        <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter" />
-
         <Geometry x:Key="RefreshIconPath">M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z</Geometry>
         <Geometry x:Key="LoaderIconPath">M12,2 L12,6 M16.2,7.8 L19.1,4.9 M18,12 L22,12 M16.2,16.2 L19.1,19.1 M12,18 L12,22 M4.9,19.1 L7.8,16.2 M2,12 L6,12 M4.9,4.9 L7.8,7.8</Geometry>
         <Geometry x:Key="SettingsIconPath">M19.14,12.94a7.14,7.14,0,0,0,.05-.94,7.14,7.14,0,0,0-.05-.94l2.11-1.65a.5.5,0,0,0,.12-.63l-2-3.46a.5.5,0,0,0-.6-.22l-2.49,1a7.28,7.28,0,0,0-1.63-.94l-.38-2.65A.5.5,0,0,0,13.78,2H10.22a.5.5,0,0,0-.5.42L9.34,5.07a7.28,7.28,0,0,0-1.63.94l-2.49-1a.5.5,0,0,0-.6.22l-2,3.46a.5.5,0,0,0,.12.63L4.85,11.06a7.14,7.14,0,0,0-.05.94,7.14,7.14,0,0,0,.05.94L2.74,14.59a.5.5,0,0,0-.12.63l2,3.46a.5.5,0,0,0,.6.22l2.49-1a7.28,7.28,0,0,0,1.63.94l.38,2.65a.5.5,0,0,0,.5.42h3.56a.5.5,0,0,0,.5-.42l.38-2.65a7.28,7.28,0,0,0,1.63-.94l2.49,1a.5.5,0,0,0,.6-.22l2-3.46a.5.5,0,0,0-.12-.63Zm-7.14,2.6A3.54,3.54,0,1,1,15.54,12,3.54,3.54,0,0,1,12,15.54Z</Geometry>
@@ -21,8 +19,7 @@
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Focusable" Value="False" />
-            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource SettingsFocusVisual}" />
             <Setter Property="Opacity" Value="0.72" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -57,11 +54,9 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="ProgressBar">
                         <Grid>
-                            <Border x:Name="PART_Track"
-                                    CornerRadius="3"
+                            <Border CornerRadius="3"
                                     Background="{TemplateBinding Background}" />
-                            <Border x:Name="PART_Indicator"
-                                    CornerRadius="3"
+                            <Border CornerRadius="3"
                                     HorizontalAlignment="Left"
                                     Background="{TemplateBinding Foreground}">
                                 <Border.Width>
@@ -87,11 +82,9 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="ProgressBar">
                         <Grid>
-                            <Border x:Name="PART_Track"
-                                    CornerRadius="2"
+                            <Border CornerRadius="2"
                                     Background="{TemplateBinding Background}" />
-                            <Border x:Name="PART_Indicator"
-                                    CornerRadius="2"
+                            <Border CornerRadius="2"
                                     HorizontalAlignment="Left"
                                     Background="{TemplateBinding Foreground}">
                                 <Border.Width>
@@ -109,240 +102,237 @@
             </Setter>
         </Style>
 
-        <Style x:Key="ProviderRowButton" TargetType="Button">
+        <Style x:Key="ProviderRowButton" TargetType="ToggleButton">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Focusable" Value="False" />
-            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource SettingsFocusVisual}" />
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="Button">
+                    <ControlTemplate TargetType="ToggleButton">
                         <Border Background="Transparent">
                             <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
                         </Border>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding ShowsCost}" Value="False">
-                    <Setter Property="Cursor" Value="Arrow" />
-                </DataTrigger>
-            </Style.Triggers>
         </Style>
 
         <DataTemplate x:Key="OverviewProviderRow">
             <Border x:Name="RowHost"
-                    Margin="10,2"
-                    Padding="10,9,10,9"
+                    Margin="10,1"
+                    Padding="10,8"
                     CornerRadius="10"
                     Background="Transparent"
                     ToolTip="{Binding OverviewTooltip}">
-                <Button x:Name="ProviderToggleButton"
-                        Style="{StaticResource ProviderRowButton}"
-                        Click="OnProviderRowClick">
-                    <StackPanel>
-                        <DockPanel Margin="0,0,0,7" LastChildFill="True">
-                            <StackPanel DockPanel.Dock="Right"
-                                        Orientation="Horizontal"
-                                        VerticalAlignment="Center">
-                                <StackPanel Orientation="Horizontal"
-                                            VerticalAlignment="Center"
-                                            Margin="0,0,8,0"
-                                            Visibility="{Binding NeedsSignIn, Converter={StaticResource BoolToVisibilityConverter}}">
-                                    <TextBlock Text="&#x26A0;"
-                                               FontSize="11.5"
-                                               Margin="0,0,4,0"
-                                               VerticalAlignment="Center"
-                                               Foreground="{DynamicResource WarningBrush}" />
-                                    <TextBlock Text="Sign in"
-                                               FontSize="11.5"
+                <StackPanel>
+                    <ToggleButton Style="{StaticResource ProviderRowButton}"
+                                  IsChecked="{Binding IsExpanded, Mode=TwoWay}"
+                                  AutomationProperties.Name="{Binding DisplayName}"
+                                  AutomationProperties.ItemStatus="{Binding StatusSummary}"
+                                  AutomationProperties.HelpText="{Binding UsageDetails}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,5" LastChildFill="True">
+                                <StackPanel DockPanel.Dock="Right"
+                                            Orientation="Horizontal"
+                                            VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding StatusBadge}"
+                                               Visibility="{Binding StatusBadge, Converter={x:Static local:StringToVisibilityConverter.Instance}}"
+                                               FontSize="12"
                                                FontWeight="SemiBold"
                                                VerticalAlignment="Center"
-                                               Foreground="{DynamicResource WarningBrush}" />
+                                               Foreground="{DynamicResource WarningBrush}"
+                                               Margin="0,0,8,0" />
+
+                                    <Path x:Name="ExpandChevron"
+                                          Data="M1,1.5 L4.5,5 L8,1.5"
+                                          Width="9"
+                                          Height="6"
+                                          Stroke="{DynamicResource OverviewTextMutedBrush}"
+                                          StrokeThickness="1.4"
+                                          StrokeStartLineCap="Round"
+                                          StrokeEndLineCap="Round"
+                                          StrokeLineJoin="Round"
+                                          VerticalAlignment="Center"
+                                          Opacity="0.6" />
                                 </StackPanel>
 
-                                <Path x:Name="ExpandChevron"
-                                      Data="M1,1.5 L4.5,5 L8,1.5"
-                                      Width="9"
-                                      Height="6"
-                                      Stroke="{DynamicResource OverviewTextMutedBrush}"
-                                      StrokeThickness="1.4"
-                                      StrokeStartLineCap="Round"
-                                      StrokeEndLineCap="Round"
-                                      StrokeLineJoin="Round"
-                                      VerticalAlignment="Center"
-                                      Opacity="0"
-                                      Visibility="{Binding ShowsCost, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Path x:Name="ProviderIcon"
+                                          Width="19"
+                                          Height="19"
+                                          Stretch="Uniform"
+                                          VerticalAlignment="Center"
+                                          Data="{StaticResource CodexIconPath}"
+                                          Fill="{DynamicResource CodexIconBrush}" />
+
+                                    <TextBlock Text="{Binding DisplayName}"
+                                               FontFamily="Segoe UI Variable Display, Segoe UI"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource OverviewTextPrimaryBrush}"
+                                               Margin="7,0,0,0" />
+
+                                    <TextBlock x:Name="PlanLabel"
+                                               Text="{Binding PlanText}"
+                                               FontSize="12"
+                                               FontWeight="Medium"
+                                               Opacity="0.86"
+                                               TextTrimming="CharacterEllipsis"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource CodexChipTextBrush}"
+                                               Margin="5,1,0,0"
+                                               Visibility="{Binding PlanText, Converter={x:Static local:StringToVisibilityConverter.Instance}}" />
+                                </StackPanel>
+                            </DockPanel>
+
+                            <StackPanel Style="{StaticResource SignInDimmedPanel}">
+                                <Grid Margin="0,0,0,5">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" MinWidth="46" SharedSizeGroup="BarValueCol" />
+                                        <ColumnDefinition Width="Auto" MinWidth="56" SharedSizeGroup="BarResetCol" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <ProgressBar x:Name="PrimaryBar"
+                                                 Grid.Column="0"
+                                                 Style="{StaticResource PrimaryUsageBar}"
+                                                 Value="{Binding SessionProgress}"
+                                                 AutomationProperties.Name="{Binding SessionBarLabel}"
+                                                 Maximum="1"
+                                                 Foreground="{DynamicResource CodexBarPrimaryBrush}"
+                                                 VerticalAlignment="Center" />
+
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding CompactSessionValue}"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               Typography.NumeralAlignment="Tabular"
+                                               HorizontalAlignment="Right"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource OverviewTextPrimaryBrush}"
+                                               Margin="12,0,0,0" />
+
+                                    <TextBlock Grid.Column="2"
+                                               Text="{Binding CompactSessionReset}"
+                                               FontSize="12"
+                                               Typography.NumeralAlignment="Tabular"
+                                               HorizontalAlignment="Right"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource OverviewTextMutedBrush}"
+                                               Margin="10,0,0,0" />
+                                </Grid>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" MinWidth="46" SharedSizeGroup="BarValueCol" />
+                                        <ColumnDefinition Width="Auto" MinWidth="56" SharedSizeGroup="BarResetCol" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <ProgressBar x:Name="SecondaryBar"
+                                                 Grid.Column="0"
+                                                 Style="{StaticResource SecondaryUsageBar}"
+                                                 Value="{Binding WeekProgress}"
+                                                 AutomationProperties.Name="{Binding WeekBarLabel}"
+                                                 Maximum="1"
+                                                 Foreground="{DynamicResource CodexBarSecondaryBrush}"
+                                                 VerticalAlignment="Center" />
+
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding CompactWeekValue}"
+                                               FontSize="12"
+                                               FontWeight="Medium"
+                                               Typography.NumeralAlignment="Tabular"
+                                               HorizontalAlignment="Right"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource OverviewTextSecondaryBrush}"
+                                               Margin="12,0,0,0" />
+
+                                    <TextBlock Grid.Column="2"
+                                               Text="{Binding CompactWeekReset}"
+                                               FontSize="12"
+                                               Typography.NumeralAlignment="Tabular"
+                                               HorizontalAlignment="Right"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource OverviewTextMutedBrush}"
+                                               Margin="10,0,0,0" />
+                                </Grid>
+
                             </StackPanel>
-
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Path x:Name="ProviderIcon"
-                                      Width="19"
-                                      Height="19"
-                                      Stretch="Uniform"
-                                      VerticalAlignment="Center"
-                                      Data="{StaticResource CodexIconPath}"
-                                      Fill="{DynamicResource CodexIconBrush}" />
-
-                                <TextBlock Text="{Binding DisplayName}"
-                                           FontFamily="Segoe UI Variable Display, Segoe UI"
-                                           FontSize="15.5"
-                                           FontWeight="SemiBold"
-                                           VerticalAlignment="Center"
-                                           Foreground="{DynamicResource OverviewTextPrimaryBrush}"
-                                           Margin="9,0,0,0" />
-
-                                <TextBlock x:Name="PlanLabel"
-                                           Text="{Binding PlanText}"
-                                           FontSize="12"
-                                           FontWeight="Medium"
-                                           Opacity="0.86"
-                                           TextTrimming="CharacterEllipsis"
-                                           VerticalAlignment="Center"
-                                           Foreground="{DynamicResource CodexChipTextBrush}"
-                                           Margin="7,1.5,0,0"
-                                           Visibility="{Binding PlanText, Converter={x:Static local:StringToVisibilityConverter.Instance}}" />
-                            </StackPanel>
-                        </DockPanel>
-
-                        <StackPanel Style="{StaticResource SignInDimmedPanel}">
-                            <Grid Margin="0,0,0,5">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" MinWidth="46" SharedSizeGroup="BarValueCol" />
-                                    <ColumnDefinition Width="Auto" MinWidth="56" SharedSizeGroup="BarResetCol" />
-                                </Grid.ColumnDefinitions>
-
-                                <ProgressBar x:Name="PrimaryBar"
-                                             Grid.Column="0"
-                                             Style="{StaticResource PrimaryUsageBar}"
-                                             Value="{Binding SessionProgress}"
-                                             Maximum="1"
-                                             Foreground="{DynamicResource CodexBarPrimaryBrush}"
-                                             VerticalAlignment="Center" />
-
-                                <TextBlock Grid.Column="1"
-                                           Text="{Binding CompactSessionValue}"
-                                           FontSize="12.5"
-                                           FontWeight="SemiBold"
-                                           Typography.NumeralAlignment="Tabular"
-                                           HorizontalAlignment="Right"
-                                           VerticalAlignment="Center"
-                                           Foreground="{DynamicResource OverviewTextPrimaryBrush}"
-                                           Margin="12,0,0,0" />
-
-                                <TextBlock Grid.Column="2"
-                                           Text="{Binding CompactSessionReset}"
-                                           FontSize="11"
-                                           Typography.NumeralAlignment="Tabular"
-                                           HorizontalAlignment="Right"
-                                           VerticalAlignment="Center"
-                                           Foreground="{DynamicResource OverviewTextMutedBrush}"
-                                           Margin="10,0,0,0" />
-                            </Grid>
-
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" MinWidth="46" SharedSizeGroup="BarValueCol" />
-                                    <ColumnDefinition Width="Auto" MinWidth="56" SharedSizeGroup="BarResetCol" />
-                                </Grid.ColumnDefinitions>
-
-                                <ProgressBar x:Name="SecondaryBar"
-                                             Grid.Column="0"
-                                             Style="{StaticResource SecondaryUsageBar}"
-                                             Value="{Binding WeekProgress}"
-                                             Maximum="1"
-                                             Foreground="{DynamicResource CodexBarSecondaryBrush}"
-                                             VerticalAlignment="Center" />
-
-                                <TextBlock Grid.Column="1"
-                                           Text="{Binding CompactWeekValue}"
-                                           FontSize="11.5"
-                                           FontWeight="Medium"
-                                           Typography.NumeralAlignment="Tabular"
-                                           HorizontalAlignment="Right"
-                                           VerticalAlignment="Center"
-                                           Foreground="{DynamicResource OverviewTextSecondaryBrush}"
-                                           Margin="12,0,0,0" />
-
-                                <TextBlock Grid.Column="2"
-                                           Text="{Binding CompactWeekReset}"
-                                           FontSize="11"
-                                           Typography.NumeralAlignment="Tabular"
-                                           HorizontalAlignment="Right"
-                                           VerticalAlignment="Center"
-                                           Foreground="{DynamicResource OverviewTextMutedBrush}"
-                                           Margin="10,0,0,0" />
-                            </Grid>
-
-                            <controls:SmoothExpandDrawer IsExpanded="{Binding IsExpanded}"
-                                                         Visibility="{Binding ShowsCost, Converter={StaticResource BoolToVisibilityConverter}}">
-                                <DockPanel Margin="0,6,0,0"
-                                           LastChildFill="False">
-                                    <StackPanel DockPanel.Dock="Left"
-                                                Orientation="Horizontal"
-                                                VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding CompactTodayCostText}"
-                                                   FontSize="11"
-                                                   FontWeight="Medium"
-                                                   Typography.NumeralAlignment="Tabular"
-                                                   VerticalAlignment="Center"
-                                                   Foreground="{DynamicResource OverviewTextSecondaryBrush}" />
-                                        <TextBlock Text="&#x00B7;"
-                                                   FontSize="11"
-                                                   Margin="5,0"
-                                                   Opacity="0.45"
-                                                   VerticalAlignment="Center"
-                                                   Foreground="{DynamicResource OverviewTextMutedBrush}" />
-                                        <TextBlock Text="{Binding CompactTodayTokensText}"
-                                                   FontSize="11"
-                                                   Typography.NumeralAlignment="Tabular"
-                                                   VerticalAlignment="Center"
-                                                   Foreground="{DynamicResource OverviewTextMutedBrush}" />
-                                        <TextBlock Text="1d"
-                                                   FontSize="10"
-                                                   Margin="5,0.5,0,0"
-                                                   Opacity="0.75"
-                                                   VerticalAlignment="Center"
-                                                   Foreground="{DynamicResource OverviewTextMutedBrush}" />
-                                    </StackPanel>
-
-                                    <StackPanel DockPanel.Dock="Right"
-                                                Orientation="Horizontal"
-                                                VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding CompactMonthCostText}"
-                                                   FontSize="11"
-                                                   FontWeight="Medium"
-                                                   Typography.NumeralAlignment="Tabular"
-                                                   VerticalAlignment="Center"
-                                                   Foreground="{DynamicResource OverviewTextSecondaryBrush}" />
-                                        <TextBlock Text="&#x00B7;"
-                                                   FontSize="11"
-                                                   Margin="5,0"
-                                                   Opacity="0.45"
-                                                   VerticalAlignment="Center"
-                                                   Foreground="{DynamicResource OverviewTextMutedBrush}" />
-                                        <TextBlock Text="{Binding CompactMonthTokensText}"
-                                                   FontSize="11"
-                                                   Typography.NumeralAlignment="Tabular"
-                                                   VerticalAlignment="Center"
-                                                   Foreground="{DynamicResource OverviewTextMutedBrush}" />
-                                        <TextBlock Text="30d"
-                                                   FontSize="10"
-                                                   Margin="5,0.5,0,0"
-                                                   Opacity="0.75"
-                                                   VerticalAlignment="Center"
-                                                   Foreground="{DynamicResource OverviewTextMutedBrush}" />
-                                    </StackPanel>
-                                </DockPanel>
-                            </controls:SmoothExpandDrawer>
                         </StackPanel>
-                    </StackPanel>
-                </Button>
+                    </ToggleButton>
+                    <controls:SmoothExpandDrawer IsExpanded="{Binding IsExpanded}">
+                        <StackPanel Margin="0,6,0,0">
+                            <TextBlock Text="{Binding UsageDetails}"
+                                       FontSize="12"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource OverviewTextSecondaryBrush}" />
+                            <DockPanel Margin="0,5,0,0"
+                                       Visibility="{Binding ShowsCost, Converter={x:Static local:BoolToVisibilityConverter.Instance}}"
+                                       LastChildFill="False">
+                                <StackPanel DockPanel.Dock="Left"
+                                            Orientation="Horizontal"
+                                            VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding CompactTodayCostText}"
+                                               FontSize="12"
+                                               FontWeight="Medium"
+                                               Typography.NumeralAlignment="Tabular"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource OverviewTextSecondaryBrush}" />
+                                    <TextBlock Text="&#x00B7;"
+                                               FontSize="11"
+                                               Margin="5,0"
+                                               Opacity="0.45"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource OverviewTextMutedBrush}" />
+                                    <TextBlock Text="{Binding CompactTodayTokensText}"
+                                               FontSize="12"
+                                               Typography.NumeralAlignment="Tabular"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource OverviewTextMutedBrush}" />
+                                    <TextBlock Text="1d"
+                                               FontSize="12"
+                                               Margin="5,0.5,0,0"
+                                               Opacity="0.75"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource OverviewTextMutedBrush}" />
+                                </StackPanel>
+
+                                <StackPanel DockPanel.Dock="Right"
+                                            Orientation="Horizontal"
+                                            VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding CompactMonthCostText}"
+                                               FontSize="12"
+                                               FontWeight="Medium"
+                                               Typography.NumeralAlignment="Tabular"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource OverviewTextSecondaryBrush}" />
+                                    <TextBlock Text="&#x00B7;"
+                                               FontSize="11"
+                                               Margin="5,0"
+                                               Opacity="0.45"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource OverviewTextMutedBrush}" />
+                                    <TextBlock Text="{Binding CompactMonthTokensText}"
+                                               FontSize="12"
+                                               Typography.NumeralAlignment="Tabular"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource OverviewTextMutedBrush}" />
+                                    <TextBlock Text="30d"
+                                               FontSize="12"
+                                               Margin="5,0.5,0,0"
+                                               Opacity="0.75"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource OverviewTextMutedBrush}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </StackPanel>
+                    </controls:SmoothExpandDrawer>
+                </StackPanel>
             </Border>
 
             <DataTemplate.Triggers>
@@ -401,18 +391,124 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <ScrollViewer x:Name="OverviewScrollViewer"
-                      Grid.Row="0"
-                      Margin="0,10,0,4"
-                      MaxHeight="680"
-                      Style="{StaticResource SlimScrollViewer}">
-            <ItemsControl x:Name="OverviewItemsControl"
-                          ItemsSource="{Binding Providers}"
-                          ItemTemplate="{StaticResource OverviewProviderRow}"
-                          Focusable="False" />
-        </ScrollViewer>
+        <Grid x:Name="UsageArea">
+            <Grid.RenderTransform>
+                <TranslateTransform />
+            </Grid.RenderTransform>
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Setter Property="Visibility" Value="Hidden" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasLoaded}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding HasLoaded}" Value="True" />
+                                <Condition Binding="{Binding Source={x:Static SystemParameters.ClientAreaAnimation}}" Value="True" />
+                            </MultiDataTrigger.Conditions>
+                            <MultiDataTrigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                         From="0" To="1" Duration="0:0:0.28" />
+                                        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
+                                                         From="8" To="0" Duration="0:0:0.32">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut" />
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </MultiDataTrigger.EnterActions>
+                        </MultiDataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
 
-        <Border Grid.Row="1"
+            <ScrollViewer x:Name="OverviewScrollViewer"
+                          Margin="0,10,0,4"
+                          MaxHeight="680"
+                          Style="{StaticResource SlimScrollViewer}">
+                <ItemsControl x:Name="OverviewItemsControl"
+                              ItemsSource="{Binding Providers}"
+                              ItemTemplate="{StaticResource OverviewProviderRow}"
+                              Focusable="False" />
+            </ScrollViewer>
+        </Grid>
+
+        <Grid x:Name="StartupPanel" Margin="20,12,20,4" MinHeight="110">
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasLoaded}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
+
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Grid Width="36" Height="36" Margin="0,0,0,16"
+                      Visibility="{Binding IsRefreshing, Converter={x:Static local:BoolToVisibilityConverter.Instance}}">
+                    <Ellipse Stroke="{DynamicResource TrackBrush}" StrokeThickness="3" />
+                    <Path x:Name="StartupSpinner"
+                          Data="M 18,1.5 A 16.5,16.5 0 0 1 34.5,18"
+                          Stroke="{DynamicResource TextSecondaryBrush}"
+                          StrokeThickness="3"
+                          StrokeStartLineCap="Round"
+                          StrokeEndLineCap="Round">
+                        <Path.RenderTransform>
+                            <RotateTransform CenterX="18" CenterY="18" />
+                        </Path.RenderTransform>
+                        <Path.Style>
+                            <Style TargetType="Path">
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsVisible, RelativeSource={RelativeSource Self}}" Value="True" />
+                                            <Condition Binding="{Binding Source={x:Static SystemParameters.ClientAreaAnimation}}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
+                                        <MultiDataTrigger.EnterActions>
+                                            <BeginStoryboard x:Name="StartupSpin">
+                                                <Storyboard RepeatBehavior="Forever">
+                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                                     From="0" To="360" Duration="0:0:0.9" />
+                                                </Storyboard>
+                                            </BeginStoryboard>
+                                        </MultiDataTrigger.EnterActions>
+                                        <MultiDataTrigger.ExitActions>
+                                            <RemoveStoryboard BeginStoryboardName="StartupSpin" />
+                                        </MultiDataTrigger.ExitActions>
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Path.Style>
+                    </Path>
+                </Grid>
+
+                <TextBlock FontSize="13" FontWeight="Medium" HorizontalAlignment="Center"
+                           Foreground="{DynamicResource TextSecondaryBrush}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Text" Value="Loading usage…" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsRefreshing}" Value="False">
+                                    <Setter Property="Text" Value="Couldn't load usage" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <Button Content="Try again"
+                        Command="{Binding RefreshCommand}"
+                        Style="{StaticResource SettingsLinkButton}"
+                        HorizontalAlignment="Center" Margin="0,6,0,0"
+                        Visibility="{Binding IsRefreshing, Converter={x:Static local:BoolToVisibilityConverter.Instance}, ConverterParameter=Invert}" />
+            </StackPanel>
+        </Grid>
+
+        <Border x:Name="FooterDivider" Grid.Row="1"
                 Height="1"
                 Margin="20,4,20,0"
                 Background="{DynamicResource OverviewDividerBrush}" />
@@ -423,8 +519,21 @@
             <DockPanel LastChildFill="False">
                 <Grid DockPanel.Dock="Left"
                       VerticalAlignment="Center"
-                      ToolTip="{Binding TotalCostTooltip}"
-                      Visibility="{Binding HasTotalCostData, Converter={StaticResource BoolToVisibilityConverter}}">
+                      ToolTip="{Binding TotalCostTooltip}">
+                    <Grid.Style>
+                        <Style TargetType="Grid">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding HasLoaded}" Value="True" />
+                                        <Condition Binding="{Binding HasTotalCostData}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
@@ -438,70 +547,70 @@
                     </Grid.RowDefinitions>
 
                     <TextBlock Grid.Row="0" Grid.Column="0"
+                               Text="Today"
+                               FontSize="12"
+                               FontWeight="Medium"
+                               HorizontalAlignment="Left"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource OverviewTextMutedBrush}"
+                               Margin="0,0.5,10,0" />
+                    <TextBlock Grid.Row="0" Grid.Column="1"
                                Text="{Binding CompactTotalTodayCostText}"
                                FontFamily="Segoe UI Variable Display, Segoe UI"
-                               FontSize="13"
+                               FontSize="12.5"
                                FontWeight="SemiBold"
                                Typography.NumeralAlignment="Tabular"
                                HorizontalAlignment="Right"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource CostTodayAccentBrush}" />
-                    <TextBlock Grid.Row="0" Grid.Column="1"
+                    <TextBlock Grid.Row="0" Grid.Column="2"
                                Text="&#x00B7;"
-                               FontSize="12"
+                               FontSize="11.5"
                                Margin="7,0"
                                Opacity="0.45"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource OverviewTextMutedBrush}" />
-                    <TextBlock Grid.Row="0" Grid.Column="2"
+                    <TextBlock Grid.Row="0" Grid.Column="3"
                                Text="{Binding CompactTotalTodayTokensText}"
                                FontSize="12"
                                Typography.NumeralAlignment="Tabular"
                                HorizontalAlignment="Left"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource OverviewTextSecondaryBrush}" />
-                    <TextBlock Grid.Row="0" Grid.Column="3"
-                               Text="1d"
-                               FontSize="11"
+
+                    <TextBlock Grid.Row="2" Grid.Column="0"
+                               Text="30 days"
+                               FontSize="12"
                                FontWeight="Medium"
                                HorizontalAlignment="Left"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource OverviewTextMutedBrush}"
-                               Margin="8,0.5,0,0" />
-
-                    <TextBlock Grid.Row="2" Grid.Column="0"
+                               Margin="0,0.5,10,0" />
+                    <TextBlock Grid.Row="2" Grid.Column="1"
                                Text="{Binding CompactTotalMonthCostText}"
                                FontFamily="Segoe UI Variable Display, Segoe UI"
-                               FontSize="13"
+                               FontSize="12.5"
                                FontWeight="SemiBold"
                                Typography.NumeralAlignment="Tabular"
                                HorizontalAlignment="Right"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource CostMonthAccentBrush}" />
-                    <TextBlock Grid.Row="2" Grid.Column="1"
+                    <TextBlock Grid.Row="2" Grid.Column="2"
                                Text="&#x00B7;"
-                               FontSize="12"
+                               FontSize="11.5"
                                Margin="7,0"
                                Opacity="0.45"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource OverviewTextMutedBrush}" />
-                    <TextBlock Grid.Row="2" Grid.Column="2"
+                    <TextBlock Grid.Row="2" Grid.Column="3"
                                Text="{Binding CompactTotalMonthTokensText}"
                                FontSize="12"
                                Typography.NumeralAlignment="Tabular"
                                HorizontalAlignment="Left"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource OverviewTextSecondaryBrush}" />
-                    <TextBlock Grid.Row="2" Grid.Column="3"
-                               Text="30d"
-                               FontSize="11"
-                               FontWeight="Medium"
-                               HorizontalAlignment="Left"
-                               VerticalAlignment="Center"
-                               Foreground="{DynamicResource OverviewTextMutedBrush}"
-                               Margin="8,0.5,0,0" />
                 </Grid>
 
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
@@ -510,6 +619,7 @@
                             ToolTip="Refresh now"
                             Margin="0,0,4,0"
                             AutomationProperties.Name="Refresh"
+                            Visibility="{Binding HasLoaded, Converter={x:Static local:BoolToVisibilityConverter.Instance}}"
                             IsEnabled="{Binding IsRefreshing, Converter={x:Static local:BoolNegationConverter.Instance}}">
                         <Grid Width="15" Height="15">
                             <Path Data="{StaticResource RefreshIconPath}"
@@ -523,7 +633,7 @@
                                   StrokeStartLineCap="Round"
                                   StrokeEndLineCap="Round"
                                   Stretch="Uniform"
-                                  Visibility="{Binding IsRefreshing, Converter={StaticResource BoolToVisibilityConverter}}"
+                                  Visibility="{Binding IsRefreshing, Converter={x:Static local:BoolToVisibilityConverter.Instance}}"
                                   RenderTransformOrigin="0.5,0.5">
                                 <Path.RenderTransform>
                                     <RotateTransform Angle="0" />
@@ -531,19 +641,23 @@
                                 <Path.Style>
                                     <Style TargetType="Path">
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsRefreshing}" Value="True">
-                                                <DataTrigger.EnterActions>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding IsVisible, RelativeSource={RelativeSource Self}}" Value="True" />
+                                                    <Condition Binding="{Binding Source={x:Static SystemParameters.ClientAreaAnimation}}" Value="True" />
+                                                </MultiDataTrigger.Conditions>
+                                                <MultiDataTrigger.EnterActions>
                                                     <BeginStoryboard x:Name="FooterSpinStoryboard">
                                                         <Storyboard RepeatBehavior="Forever">
                                                             <DoubleAnimation Storyboard.TargetProperty="(Path.RenderTransform).(RotateTransform.Angle)"
                                                                              From="0" To="360" Duration="0:0:1" />
                                                         </Storyboard>
                                                     </BeginStoryboard>
-                                                </DataTrigger.EnterActions>
-                                                <DataTrigger.ExitActions>
-                                                    <StopStoryboard BeginStoryboardName="FooterSpinStoryboard" />
-                                                </DataTrigger.ExitActions>
-                                            </DataTrigger>
+                                                </MultiDataTrigger.EnterActions>
+                                                <MultiDataTrigger.ExitActions>
+                                                    <RemoveStoryboard BeginStoryboardName="FooterSpinStoryboard" />
+                                                </MultiDataTrigger.ExitActions>
+                                            </MultiDataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </Path.Style>

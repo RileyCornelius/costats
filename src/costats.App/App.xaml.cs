@@ -9,7 +9,6 @@ using costats.Application.Pricing;
 using costats.Application.Pulse;
 using costats.Application.Security;
 using costats.Application.Settings;
-using costats.Application.Shell;
 using costats.Core.Pulse;
 using costats.Infrastructure.Expense;
 using costats.Infrastructure.Providers;
@@ -20,7 +19,6 @@ using costats.Infrastructure.Pulse;
 using costats.Infrastructure.Security;
 using costats.Infrastructure.Settings;
 using costats.Infrastructure.Time;
-using costats.Infrastructure.Windows;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -334,7 +332,6 @@ namespace costats.App
                     services.AddHostedService(sp => (PulseOrchestrator)sp.GetRequiredService<IPulseOrchestrator>());
 
                     services.AddSingleton<ICredentialVault, CredentialVault>();
-                    services.AddSingleton<IGlassBackdropService, GlassBackdropService>();
 
                     services.AddSingleton<PulseViewModel>();
                     services.AddSingleton<SettingsViewModel>();

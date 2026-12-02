@@ -7,9 +7,6 @@ public readonly record struct WidgetPlacement(Point Position, bool IsTopAnchored
 
 public sealed class TaskbarPositionService
 {
-    public Point GetWidgetPosition(double width, double height, double margin) =>
-        GetWidgetPlacement(width, height, margin).Position;
-
     public WidgetPlacement GetWidgetPlacement(double width, double height, double margin)
     {
         if (TryGetTaskbarEdge(out var edge, out var workArea))

@@ -5,95 +5,48 @@ namespace costats.App.ViewModels;
 
 public sealed partial class ProviderPulseViewModel : ObservableObject
 {
-    [ObservableProperty]
-    private string providerId = string.Empty;
+    private ProviderReading? _reading;
 
-    [ObservableProperty]
-    private string displayName = string.Empty;
+    public ProviderPulseViewModel(string providerId, string displayName)
+    {
+        ProviderId = providerId;
+        DisplayName = displayName;
+    }
 
-    [ObservableProperty]
-    private string statusSummary = "No data";
+    public string ProviderId { get; }
 
-    [ObservableProperty]
-    private string planText = string.Empty;
-
-    // True when the provider's login is expired/missing — drives the prominent warning treatment.
-    [ObservableProperty]
-    private bool needsSignIn;
+    public string DisplayName { get; }
 
     [ObservableProperty]
     private bool isExpanded;
 
-    // Session metrics
-    [ObservableProperty]
-    private double sessionProgress;
+    public string StatusSummary { get; private set; } = "Checking usage…";
 
-    [ObservableProperty]
-    private string sessionUsageLabel = "--";
+    public string StatusBadge { get; private set; } = "Checking";
 
-    [ObservableProperty]
-    private string sessionResetText = string.Empty;
+    public string PlanText { get; private set; } = string.Empty;
 
-    [ObservableProperty]
-    private string sessionPaceText = string.Empty;
+    public bool NeedsSignIn { get; private set; }
 
-    [ObservableProperty]
-    private double sessionPaceProgress;
+    public double SessionProgress { get; private set; }
 
-    [ObservableProperty]
-    private bool sessionPaceOnTop;
+    public string SessionUsageLabel { get; private set; } = "--";
 
-    // Weekly metrics
-    [ObservableProperty]
-    private double weekProgress;
+    public string SessionResetText { get; private set; } = string.Empty;
 
-    [ObservableProperty]
-    private string weekUsageLabel = "--";
+    public string SessionPaceText { get; private set; } = string.Empty;
 
-    [ObservableProperty]
-    private string weekResetText = string.Empty;
+    public double WeekProgress { get; private set; }
 
-    [ObservableProperty]
-    private string weekPaceText = string.Empty;
+    public string WeekUsageLabel { get; private set; } = "--";
 
-    [ObservableProperty]
-    private double weekPaceProgress;
+    public string WeekResetText { get; private set; } = string.Empty;
 
-    [ObservableProperty]
-    private bool weekPaceOnTop;
+    public string WeekPaceText { get; private set; } = string.Empty;
 
-    // Extra usage / Credits
-    [ObservableProperty]
-    private string extraUsageLabel = "--";
+    public bool HasCostData { get; private set; }
 
-    [ObservableProperty]
-    private double extraUsageProgress;
-
-    [ObservableProperty]
-    private bool hasExtraUsage;
-
-    // Cost tracking
-    [ObservableProperty]
-    private string todayCostText = "--";
-
-    [ObservableProperty]
-    private string weekCostText = "--";
-
-    [ObservableProperty]
-    private string monthCostText = "--";
-
-    [ObservableProperty]
-    private bool hasCostData;
-
-    // Token tracking
-    [ObservableProperty]
-    private string todayTokensText = "--";
-
-    [ObservableProperty]
-    private string weekTokensText = "--";
-
-    [ObservableProperty]
-    private string monthTokensText = "--";
+    public string ExtraUsageLabel { get; private set; } = string.Empty;
 
     public decimal TodayCostUsd { get; private set; }
 
@@ -139,38 +92,48 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
 
     public bool ShowsCost => HasCostData && !ProviderId.Equals("copilot", StringComparison.OrdinalIgnoreCase);
 
+    public string UsageDetails
+    {
+        get
+        {
+            var lines = new List<string> { StatusSummary };
+            AddWindowTooltipLine(lines, SessionBarLabel, SessionUsageLabel, SessionResetText);
+            AddWindowTooltipLine(lines, WeekBarLabel, WeekUsageLabel, WeekResetText);
+
+            if (!string.IsNullOrWhiteSpace(SessionPaceText))
+            {
+                lines.Add($"{SessionBarLabel}: {SessionPaceText}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(WeekPaceText))
+            {
+                lines.Add($"{WeekBarLabel}: {WeekPaceText}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(ExtraUsageLabel))
+            {
+                lines.Add(ExtraUsageLabel);
+            }
+
+            return string.Join(Environment.NewLine, lines);
+        }
+    }
+
     public string OverviewTooltip
     {
         get
         {
-            var lines = new List<string>();
             var title = string.IsNullOrWhiteSpace(PlanText) ? DisplayName : $"{DisplayName} ({PlanText})";
-            if (!string.IsNullOrWhiteSpace(title))
+            var details = $"{title}{Environment.NewLine}{UsageDetails}";
+            if (!ShowsCost)
             {
-                lines.Add(title);
+                return details;
             }
 
-            if (!string.IsNullOrWhiteSpace(StatusSummary))
-            {
-                lines.Add(StatusSummary);
-            }
-
-            AddWindowTooltipLine(lines, SessionBarLabel, SessionUsageLabel, SessionResetText);
-            AddWindowTooltipLine(lines, WeekBarLabel, WeekUsageLabel, WeekResetText);
-
-            if (!string.IsNullOrWhiteSpace(WeekPaceText))
-            {
-                lines.Add(WeekPaceText);
-            }
-
-            if (ShowsCost)
-            {
-                lines.Add($"Today: {TodayCostText} ({TodayTokensText} tokens)");
-                lines.Add($"Last 7 days: {WeekCostText} ({WeekTokensText} tokens)");
-                lines.Add($"Last 30 days: {MonthCostText} ({MonthTokensText} tokens)");
-            }
-
-            return string.Join(Environment.NewLine, lines);
+            return $"{details}{Environment.NewLine}" +
+                   $"Today: {UsageFormatter.FormatCurrency(TodayCostUsd)} ({UsageFormatter.FormatTokenCount(TodayTokensCount)} tokens){Environment.NewLine}" +
+                   $"Last 7 days: {UsageFormatter.FormatCurrency(WeekCostUsd)} ({UsageFormatter.FormatTokenCount(WeekTokensCount)} tokens){Environment.NewLine}" +
+                   $"Last 30 days: {UsageFormatter.FormatCurrency(MonthCostUsd)} ({UsageFormatter.FormatTokenCount(MonthTokensCount)} tokens)";
         }
     }
 
@@ -197,51 +160,39 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
         }
     }
 
-    // Legacy properties for compatibility
-    [ObservableProperty]
-    private string sessionText = "--";
-
-    [ObservableProperty]
-    private string weekText = "--";
-
-    [ObservableProperty]
-    private string creditsText = "--";
-
-    public static ProviderPulseViewModel CreatePlaceholder(string providerId, string displayName)
+    public void ApplyReading(ProviderReading reading)
     {
-        return new ProviderPulseViewModel
+        if (ReferenceEquals(_reading, reading))
         {
-            ProviderId = providerId,
-            DisplayName = displayName
+            return;
+        }
+
+        _reading = reading;
+        StatusSummary = FormatStatusSummary(reading);
+        PlanText = reading.Identity?.Plan ?? string.Empty;
+        NeedsSignIn = reading.Alert == ReadingAlert.SignInRequired;
+        StatusBadge = reading switch
+        {
+            { Alert: ReadingAlert.SignInRequired } => "Sign in",
+            { Alert: ReadingAlert.CheckInProgress } => "Checking",
+            { Usage: null } => "Unavailable",
+            { Alert: ReadingAlert.QuotaUnavailable, Usage: { SessionUsed: null, WeekUsed: null } } => "Unavailable",
+            { Alert: ReadingAlert.QuotaUnavailable } => "Stale",
+            _ => string.Empty
         };
+        PopulateSessionMetrics(reading);
+        PopulateWeekMetrics(reading);
+        PopulateExtraUsage(reading);
+        PopulateCostData(reading);
+        OnPropertyChanged(string.Empty);
     }
 
-    public static ProviderPulseViewModel FromReading(ProviderReading reading, string displayNameFallback)
+    private void PopulateSessionMetrics(ProviderReading reading)
     {
-        var vm = new ProviderPulseViewModel
-        {
-            ProviderId = reading.Usage?.ProviderId ?? reading.Identity?.ProviderId ?? displayNameFallback,
-            DisplayName = displayNameFallback,
-            StatusSummary = FormatStatusSummary(reading),
-            PlanText = reading.Identity?.Plan ?? string.Empty,
-            NeedsSignIn = reading.Alert == ReadingAlert.SignInRequired
-        };
-
-        PopulateSessionMetrics(vm, reading);
-        PopulateWeekMetrics(vm, reading);
-        PopulateExtraUsage(vm, reading);
-        PopulateCostData(vm, reading);
-
-        // Legacy fields
-        vm.SessionText = FormatUsageRatio(reading.Usage?.SessionUsed, reading.Usage?.SessionLimit);
-        vm.WeekText = FormatUsageRatio(reading.Usage?.WeekUsed, reading.Usage?.WeekLimit);
-        vm.CreditsText = reading.Usage?.SpendingBucket?.Available.ToString("0.##") ?? "--";
-
-        return vm;
-    }
-
-    private static void PopulateSessionMetrics(ProviderPulseViewModel vm, ProviderReading reading)
-    {
+        SessionProgress = 0;
+        SessionUsageLabel = "--";
+        SessionResetText = string.Empty;
+        SessionPaceText = string.Empty;
         var usage = reading.Usage;
         if (usage is null)
         {
@@ -253,7 +204,7 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
         // 5-hour window) — say so instead of showing an empty 0% bar.
         if (usage.SessionUsed is null && usage.SessionLimit is null && usage.SessionWindow is null && usage.WeekWindow is not null)
         {
-            vm.SessionUsageLabel = "No limit";
+            SessionUsageLabel = "No limit";
             return;
         }
 
@@ -263,13 +214,13 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
         }
 
         var usedPercent = CalculateUsedPercent(usage.SessionUsed, usage.SessionLimit);
-        vm.SessionProgress = usedPercent / 100.0;
-        vm.SessionUsageLabel = FormatUsageLabel(usedPercent, usage.SessionUsed, usage.SessionLimit);
+        SessionProgress = usedPercent / 100.0;
+        SessionUsageLabel = FormatUsageLabel(usedPercent, usage.SessionUsed, usage.SessionLimit);
 
         // Reset text
         if (usage.SessionWindow?.ResetsAt is { } sessionResets)
         {
-            vm.SessionResetText = $"Resets {UsageFormatter.ResetCountdown(sessionResets)}";
+            SessionResetText = $"Resets {UsageFormatter.ResetCountdown(sessionResets)}";
 
             // Pace needs a real percentage; raw log token counts have no known limit.
             var pace = usage.SessionLimit is null
@@ -281,15 +232,17 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
 
             if (pace is not null)
             {
-                vm.SessionPaceText = UsageFormatter.FormatPace(pace) ?? string.Empty;
-                vm.SessionPaceProgress = pace.ExpectedUsedPercent / 100.0;
-                vm.SessionPaceOnTop = pace.DeltaPercent < 0; // Behind = pace marker above actual
+                SessionPaceText = UsageFormatter.FormatPace(pace) ?? string.Empty;
             }
         }
     }
 
-    private static void PopulateWeekMetrics(ProviderPulseViewModel vm, ProviderReading reading)
+    private void PopulateWeekMetrics(ProviderReading reading)
     {
+        WeekProgress = 0;
+        WeekUsageLabel = "--";
+        WeekResetText = string.Empty;
+        WeekPaceText = string.Empty;
         var usage = reading.Usage;
         if (usage is null || (usage.WeekUsed is null && usage.WeekLimit is null && usage.WeekWindow is null))
         {
@@ -297,13 +250,13 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
         }
 
         var usedPercent = CalculateUsedPercent(usage.WeekUsed, usage.WeekLimit);
-        vm.WeekProgress = usedPercent / 100.0;
-        vm.WeekUsageLabel = FormatUsageLabel(usedPercent, usage.WeekUsed, usage.WeekLimit);
+        WeekProgress = usedPercent / 100.0;
+        WeekUsageLabel = FormatUsageLabel(usedPercent, usage.WeekUsed, usage.WeekLimit);
 
         // Reset text
         if (usage.WeekWindow?.ResetsAt is { } weekResets)
         {
-            vm.WeekResetText = $"Resets {UsageFormatter.ResetCountdown(weekResets)}";
+            WeekResetText = $"Resets {UsageFormatter.ResetCountdown(weekResets)}";
 
             // Pace needs a real percentage; raw log token counts have no known limit.
             var pace = usage.WeekLimit is null
@@ -315,59 +268,52 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
 
             if (pace is not null)
             {
-                vm.WeekPaceText = UsageFormatter.FormatPace(pace) ?? string.Empty;
-                vm.WeekPaceProgress = pace.ExpectedUsedPercent / 100.0;
-                vm.WeekPaceOnTop = pace.DeltaPercent < 0;
+                WeekPaceText = UsageFormatter.FormatPace(pace) ?? string.Empty;
             }
         }
     }
 
-    private static void PopulateExtraUsage(ProviderPulseViewModel vm, ProviderReading reading)
+    private void PopulateExtraUsage(ProviderReading reading)
     {
+        ExtraUsageLabel = string.Empty;
         var bucket = reading.Usage?.SpendingBucket;
         if (bucket is null)
         {
-            vm.HasExtraUsage = false;
-            vm.ExtraUsageLabel = "--";
             return;
         }
-
-        vm.HasExtraUsage = true;
 
         switch (bucket.Kind)
         {
             case BucketKind.OverageSpend:
                 // Claude-style: show spent / ceiling
-                vm.ExtraUsageLabel = $"Overage: {bucket.CurrencySymbol}{bucket.Consumed:F2} / {bucket.CurrencySymbol}{bucket.Ceiling:F2}";
-                vm.ExtraUsageProgress = bucket.FillRatio;
+                ExtraUsageLabel = $"Overage: {bucket.CurrencySymbol}{bucket.Consumed:F2} / {bucket.CurrencySymbol}{bucket.Ceiling:F2}";
                 break;
 
             case BucketKind.PrepaidBalance:
                 // Codex-style: show remaining balance
-                vm.ExtraUsageLabel = $"Balance: {bucket.CurrencySymbol}{bucket.Available:F2} remaining";
-                vm.ExtraUsageProgress = 0; // No progress bar for prepaid
+                ExtraUsageLabel = $"Balance: {bucket.CurrencySymbol}{bucket.Available:F2} remaining";
                 break;
         }
     }
 
-    private static void PopulateCostData(ProviderPulseViewModel vm, ProviderReading reading)
+    private void PopulateCostData(ProviderReading reading)
     {
         var consumption = reading.Usage?.Consumption;
         if (consumption is null || (consumption.TodayTokens.TotalConsumed == 0 && consumption.RollingWindowTokens.TotalConsumed == 0))
         {
-            vm.HasCostData = false;
+            HasCostData = false;
+            TodayCostUsd = WeekCostUsd = MonthCostUsd = 0;
+            TodayTokensCount = WeekTokensCount = MonthTokensCount = 0;
             return;
         }
 
-        vm.HasCostData = true;
+        HasCostData = true;
 
         // Today's consumption
         var todayTokens = consumption.TodayTokens.TotalConsumed;
         var todayCost = consumption.TodayCostUsd;
-        vm.TodayTokensCount = todayTokens;
-        vm.TodayCostUsd = todayCost;
-        vm.TodayCostText = UsageFormatter.FormatCurrency(todayCost);
-        vm.TodayTokensText = UsageFormatter.FormatTokenCount(todayTokens);
+        TodayTokensCount = todayTokens;
+        TodayCostUsd = todayCost;
 
         var today = DateOnly.FromDateTime(DateTime.Now);
         var weekStart = today.AddDays(-6);
@@ -380,19 +326,14 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
         var weekTokens = weekSlices.Count > 0
             ? weekSlices.Aggregate(TokenLedger.Empty, (acc, slice) => acc.Combine(slice.Tokens)).TotalConsumed
             : todayTokens;
-        vm.WeekTokensCount = weekTokens;
-        vm.WeekCostUsd = weekCost;
-        vm.WeekCostText = UsageFormatter.FormatCurrency(weekCost);
-        vm.WeekTokensText = UsageFormatter.FormatTokenCount(weekTokens);
+        WeekTokensCount = weekTokens;
+        WeekCostUsd = weekCost;
 
         // Rolling window consumption
         var windowTokens = consumption.RollingWindowTokens.TotalConsumed;
         var windowCost = consumption.RollingWindowCostUsd;
-        vm.MonthTokensCount = windowTokens;
-        vm.MonthCostUsd = windowCost;
-        vm.MonthCostText = UsageFormatter.FormatCurrency(windowCost);
-        vm.MonthTokensText = UsageFormatter.FormatTokenCount(windowTokens);
-
+        MonthTokensCount = windowTokens;
+        MonthCostUsd = windowCost;
     }
 
     private static double CalculateUsedPercent(long? used, long? limit)
@@ -475,21 +416,6 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
         }
 
         return $"{(int)Math.Round(usedPercent)}% used";
-    }
-
-    private static string FormatUsageRatio(long? used, long? limit)
-    {
-        if (used is null && limit is null)
-        {
-            return "--";
-        }
-
-        if (limit is null)
-        {
-            return used?.ToString() ?? "--";
-        }
-
-        return $"{used ?? 0}/{limit.Value}";
     }
 
     private static string FormatStatusSummary(ProviderReading reading)

@@ -1,14 +1,10 @@
-using System.ComponentModel;
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Navigation;
 using costats.App.Services;
 using costats.App.ViewModels;
-using costats.Application.Shell;
 
 namespace costats.App
 {
@@ -22,8 +18,6 @@ namespace costats.App
         private const uint SWP_NOZORDER = 0x0004;
         private const uint SWP_NOACTIVATE = 0x0010;
 
-        private readonly PulseViewModel _viewModel;
-        private readonly IGlassBackdropService _backdropService;
         private readonly SettingsWindow _settingsWindow;
         private readonly TaskbarPositionService _taskbarPosition;
         private HwndSource? _hwndSource;
@@ -32,22 +26,16 @@ namespace costats.App
         public GlassWidgetWindow(
             PulseViewModel viewModel,
             SettingsWindow settingsWindow,
-            IGlassBackdropService backdropService,
             TaskbarPositionService taskbarPosition)
         {
             InitializeComponent();
-            _viewModel = viewModel;
             DataContext = viewModel;
-            Width = viewModel.WidgetWidth;
-            ApplyTabOrder(viewModel.TabOrder);
-            _backdropService = backdropService;
             _settingsWindow = settingsWindow;
             _taskbarPosition = taskbarPosition;
 
             CardHost.HeadroomProvider = GetOverviewHeadroom;
             CardHost.IsTopAnchored = _taskbarPosition.GetWidgetPlacement(Width, EstimatedWidgetHeight, WidgetMargin).IsTopAnchored;
 
-            _viewModel.PropertyChanged += OnViewModelPropertyChanged;
             SourceInitialized += OnSourceInitialized;
             MouseLeftButtonDown += OnMouseLeftButtonDown;
             Deactivated += OnDeactivated;
@@ -57,7 +45,8 @@ namespace costats.App
         {
             _isUserPositioned = false;
 
-            CardHost.Measure(new Size(Width, double.PositiveInfinity));
+            MaxHeight = Math.Max(0.0, SystemParameters.WorkArea.Height - WidgetMargin * 2);
+            CardHost.Measure(new Size(Width, MaxHeight));
             var height = CardHost.DesiredSize.Height > 0 ? CardHost.DesiredSize.Height : EstimatedWidgetHeight;
             var placement = _taskbarPosition.GetWidgetPlacement(Width, height, WidgetMargin);
             CardHost.IsTopAnchored = placement.IsTopAnchored;
@@ -80,54 +69,11 @@ namespace costats.App
         {
             _hwndSource?.RemoveHook(WndProc);
             _hwndSource = null;
-            _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             base.OnClosed(e);
-        }
-
-        private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
-        {
-            if (e.PropertyName is nameof(PulseViewModel.WidgetWidth) or nameof(PulseViewModel.DisplayMode))
-            {
-                Width = _viewModel.WidgetWidth;
-                CardHost.InvalidateMeasure();
-            }
-
-            if (e.PropertyName == nameof(PulseViewModel.TabOrder))
-            {
-                ApplyTabOrder(_viewModel.TabOrder);
-            }
-        }
-
-        private void ApplyTabOrder(IReadOnlyList<string> order)
-        {
-            var tabs = ProviderTabBar.Children.OfType<FrameworkElement>()
-                .OrderBy(tab => IndexOf(order, tab.Tag as string))
-                .ToList();
-
-            ProviderTabBar.Children.Clear();
-            foreach (var tab in tabs)
-            {
-                ProviderTabBar.Children.Add(tab);
-            }
-        }
-
-        private static int IndexOf(IReadOnlyList<string> order, string? id)
-        {
-            for (var i = 0; i < order.Count; i++)
-            {
-                if (string.Equals(order[i], id, StringComparison.OrdinalIgnoreCase))
-                {
-                    return i;
-                }
-            }
-
-            return int.MaxValue;
         }
 
         private void OnSourceInitialized(object? sender, EventArgs e)
         {
-            // Skip backdrop - we use AllowsTransparency with custom Border for rounded corners
-            // Applying DWM backdrop creates a conflicting layer with different corner radius
             _hwndSource = PresentationSource.FromVisual(this) as HwndSource;
             _hwndSource?.AddHook(WndProc);
         }
@@ -193,14 +139,7 @@ namespace costats.App
 
         private double GetOverviewHeadroom(double currentCardHeight)
         {
-            if (!_viewModel.IsOverviewMode)
-            {
-                return 0.0;
-            }
-
-            var workArea = SystemParameters.WorkArea;
-            var maxWindowHeight = Math.Max(200.0, workArea.Height - (WidgetMargin * 2));
-            var maxAdditionalHeight = Math.Max(0.0, maxWindowHeight - currentCardHeight);
+            var maxAdditionalHeight = Math.Max(0.0, MaxHeight - currentCardHeight);
             return OverviewPanel.GetRemainingExpansionHeadroom(maxAdditionalHeight);
         }
 
@@ -230,15 +169,6 @@ namespace costats.App
         private void OnSettingsClick(object sender, RoutedEventArgs e)
         {
             _settingsWindow.ShowCentered();
-        }
-
-        private void OnUsageLinkNavigate(object sender, RequestNavigateEventArgs e)
-        {
-            Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri)
-            {
-                UseShellExecute = true
-            });
-            e.Handled = true;
         }
 
         [DllImport("user32.dll", SetLastError = true)]

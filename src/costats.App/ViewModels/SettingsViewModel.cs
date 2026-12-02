@@ -51,17 +51,19 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
         _updateCoordinator = updateCoordinator;
 
         appThemeMode = settings.AppThemeMode;
-        widgetDisplayMode = settings.WidgetDisplayMode;
         refreshMinutes = settings.RefreshMinutes;
         startAtLogin = StartupRegistration.IsEnabled();
 
         ProviderSettingItemViewModel[] providers =
         [
             new(this, ProviderCatalog.Claude.ProviderId, "Claude Code",
+                "View Claude usage", "https://claude.ai/settings/usage",
                 settings.ClaudeEnabled, value => _settings.ClaudeEnabled = value),
             new(this, ProviderCatalog.Codex.ProviderId, "Codex",
+                "View ChatGPT usage", "https://chatgpt.com/settings/usage?tab=overview",
                 settings.CodexEnabled, value => _settings.CodexEnabled = value),
             new(this, ProviderCatalog.Copilot.ProviderId, "GitHub Copilot",
+                "View Copilot usage on GitHub", "https://github.com/settings/copilot/features",
                 settings.CopilotEnabled, value => _settings.CopilotEnabled = value,
                 ProviderConfigKind.RequiredToken,
                 new ProviderTokenSpec(
@@ -74,6 +76,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
                         return result.Status == CopilotFetchStatus.Success ? null : result.StatusSummary;
                     })),
             new(this, ProviderCatalog.Cursor.ProviderId, "Cursor",
+                "View Cursor usage", "https://cursor.com/dashboard",
                 settings.CursorEnabled, value => _settings.CursorEnabled = value,
                 ProviderConfigKind.OptionalToken,
                 new ProviderTokenSpec(
@@ -86,6 +89,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
                         return result.Status == CursorFetchStatus.Success ? null : result.StatusSummary;
                     })),
             new(this, ProviderCatalog.Antigravity.ProviderId, "Antigravity",
+                "View Gemini usage", "https://gemini.google.com/usage",
                 settings.AntigravityEnabled, value => _settings.AntigravityEnabled = value),
         ];
 
@@ -93,7 +97,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
         Providers = new ObservableCollection<ProviderSettingItemViewModel>(
             order.Select(id => providers.First(p => p.Id == id)));
 
-        UpdateEnabledProviderCount();
         foreach (var provider in Providers)
         {
             provider.UpdateStatus();
@@ -105,16 +108,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
 
     public ObservableCollection<ProviderSettingItemViewModel> Providers { get; }
 
-    public int ProviderCount => Providers.Count;
-
-    [ObservableProperty]
-    private int enabledProviderCount;
-
     [ObservableProperty]
     private AppThemeMode appThemeMode;
-
-    [ObservableProperty]
-    private WidgetDisplayMode widgetDisplayMode;
 
     [ObservableProperty]
     private int refreshMinutes;
@@ -154,12 +149,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
         new ThemeOption(AppThemeMode.Dark, "Dark"),
     };
 
-    public static IReadOnlyList<DisplayModeOption> DisplayModeOptions { get; } = new[]
-    {
-        new DisplayModeOption(WidgetDisplayMode.Tabbed, "Tabbed"),
-        new DisplayModeOption(WidgetDisplayMode.Overview, "All providers"),
-    };
-
     public ThemeOption SelectedThemeOption
     {
         get => ThemeOptions.FirstOrDefault(option => option.Mode == AppThemeMode) ?? ThemeOptions[0];
@@ -168,19 +157,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
             if (value is not null && AppThemeMode != value.Mode)
             {
                 AppThemeMode = value.Mode;
-                OnPropertyChanged();
-            }
-        }
-    }
-
-    public DisplayModeOption SelectedDisplayModeOption
-    {
-        get => DisplayModeOptions.FirstOrDefault(option => option.Mode == WidgetDisplayMode) ?? DisplayModeOptions[0];
-        set
-        {
-            if (value is not null && WidgetDisplayMode != value.Mode)
-            {
-                WidgetDisplayMode = value.Mode;
                 OnPropertyChanged();
             }
         }
@@ -205,14 +181,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
         _themeService.ApplyTheme(value);
         _ = SaveSettingsAsync();
         OnPropertyChanged(nameof(SelectedThemeOption));
-    }
-
-    partial void OnWidgetDisplayModeChanged(WidgetDisplayMode value)
-    {
-        _settings.WidgetDisplayMode = value;
-        _pulseViewModel.DisplayMode = value;
-        _ = SaveSettingsAsync();
-        OnPropertyChanged(nameof(SelectedDisplayModeOption));
     }
 
     partial void OnRefreshMinutesChanged(int value)
@@ -263,7 +231,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
             return;
         }
 
-        if (!enable && EnabledProviderCount <= 1)
+        if (!enable && Providers.Count(p => p.IsEnabled) <= 1)
         {
             // The switch has already flipped itself; re-read the unchanged value once the binding update finishes.
             System.Windows.Application.Current.Dispatcher.BeginInvoke(provider.RefreshEnabledBinding);
@@ -275,7 +243,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
         provider.PersistEnabled(enable);
         _pulseViewModel.SyncSettings();
         _ = SaveSettingsAsync();
-        UpdateEnabledProviderCount();
 
         if (!enable)
         {
@@ -424,8 +391,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
             provider.UpdateStatus();
         }
     }
-
-    private void UpdateEnabledProviderCount() => EnabledProviderCount = Providers.Count(p => p.IsEnabled);
 
     public void OnNext(PulseState value)
     {
@@ -590,11 +555,6 @@ public sealed record RefreshOption(int Minutes, string Label)
 }
 
 public sealed record ThemeOption(AppThemeMode Mode, string Label)
-{
-    public override string ToString() => Label;
-}
-
-public sealed record DisplayModeOption(WidgetDisplayMode Mode, string Label)
 {
     public override string ToString() => Label;
 }

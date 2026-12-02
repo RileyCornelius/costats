@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
 using costats.App.Controls;
-using costats.App.ViewModels;
 
 namespace costats.App.Views;
 
@@ -31,7 +30,7 @@ public partial class OverviewUsagePanel : UserControl
 
     public double GetRemainingExpansionHeadroom(double maxAdditionalHeight)
     {
-        if (Visibility != Visibility.Visible || maxAdditionalHeight <= 0.0)
+        if (UsageArea.Visibility != Visibility.Visible || maxAdditionalHeight <= 0.0)
         {
             return 0.0;
         }
@@ -66,12 +65,4 @@ public partial class OverviewUsagePanel : UserControl
         SettingsRequested?.Invoke(this, e);
     }
 
-    private void OnProviderRowClick(object sender, RoutedEventArgs e)
-    {
-        if (DataContext is PulseViewModel pulse &&
-            sender is FrameworkElement { DataContext: ProviderPulseViewModel provider })
-        {
-            pulse.ToggleProviderExpanded(provider);
-        }
-    }
 }

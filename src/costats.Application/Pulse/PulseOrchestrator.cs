@@ -14,6 +14,7 @@ public sealed class PulseOrchestrator : BackgroundService, IPulseOrchestrator
     private readonly PulseBroadcaster _broadcaster;
     private readonly IPulseSnapshotWriter _snapshotWriter;
     private readonly ILogger<PulseOrchestrator> _logger;
+    private readonly TimeSpan _initialProviderTimeout;
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
     private readonly object _intervalLock = new();
 
@@ -37,6 +38,7 @@ public sealed class PulseOrchestrator : BackgroundService, IPulseOrchestrator
         _broadcaster = broadcaster;
         _snapshotWriter = snapshotWriter;
         _refreshInterval = options.Value.RefreshInterval;
+        _initialProviderTimeout = options.Value.InitialProviderTimeout;
         _logger = logger;
     }
 
@@ -74,7 +76,9 @@ public sealed class PulseOrchestrator : BackgroundService, IPulseOrchestrator
             foreach (var (providerId, providerSources) in byProvider)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var reading = await _selector.SelectAsync(providerId, providerSources, cancellationToken).ConfigureAwait(false);
+                var reading = _hasSuccessfulLoad
+                    ? await _selector.SelectAsync(providerId, providerSources, cancellationToken).ConfigureAwait(false)
+                    : await ReadInitialProviderAsync(providerId, providerSources, cancellationToken).ConfigureAwait(false);
                 providerReads[providerId] = reading;
             }
 
@@ -87,32 +91,47 @@ public sealed class PulseOrchestrator : BackgroundService, IPulseOrchestrator
         catch (Exception ex)
         {
             _logger.LogError(ex, "Pulse refresh failed");
-            var keepRefreshing = trigger == RefreshTrigger.Initial && !_hasSuccessfulLoad;
-            var baseState = _lastState ?? new PulseState(
-                new Dictionary<string, ProviderReading>(StringComparer.OrdinalIgnoreCase),
+            var state = new PulseState(
+                _lastState?.Providers ?? new Dictionary<string, ProviderReading>(StringComparer.OrdinalIgnoreCase),
                 _clock.UtcNow,
-                Array.Empty<string>(),
-                keepRefreshing,
+                new[] { ex.Message },
+                IsRefreshing: false,
                 trigger);
-
-            var state = baseState with
-            {
-                LastRefresh = _clock.UtcNow,
-                Errors = new List<string> { ex.Message },
-                IsRefreshing = keepRefreshing,
-                Trigger = trigger
-            };
-
-            if (!keepRefreshing)
-            {
-                _lastState ??= state;
-            }
-
+            _lastState ??= state;
             _broadcaster.Publish(state);
         }
         finally
         {
             _refreshGate.Release();
+        }
+    }
+
+    private async Task<ProviderReading> ReadInitialProviderAsync(
+        string providerId,
+        IReadOnlyList<ISignalSource> sources,
+        CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(_initialProviderTimeout);
+        var startupToken = timeout.Token;
+
+        try
+        {
+            var read = Task.Run(() => _selector.SelectAsync(providerId, sources, startupToken), startupToken);
+            var reading = await read.WaitAsync(startupToken).ConfigureAwait(false);
+            startupToken.ThrowIfCancellationRequested();
+            return reading;
+        }
+        catch (OperationCanceledException) when (startupToken.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning("Initial usage check for {ProviderId} timed out after {Timeout}", providerId, _initialProviderTimeout);
+            return new ProviderReading(
+                Usage: null,
+                Identity: null,
+                StatusSummary: "Usage check timed out",
+                CapturedAt: _clock.UtcNow,
+                Confidence: ReadingConfidence.Unknown,
+                Source: ReadingSource.Unknown);
         }
     }
 

@@ -37,6 +37,8 @@ public sealed partial class ProviderSettingItemViewModel : ObservableObject
         SettingsViewModel owner,
         string id,
         string displayName,
+        string usageLinkText,
+        string usageLinkUrl,
         bool isEnabled,
         Action<bool> persistEnabled,
         ProviderConfigKind configKind = ProviderConfigKind.None,
@@ -46,6 +48,8 @@ public sealed partial class ProviderSettingItemViewModel : ObservableObject
         _isEnabled = isEnabled;
         Id = id;
         DisplayName = displayName;
+        UsageLinkText = usageLinkText;
+        UsageLinkUri = new Uri(usageLinkUrl);
         PersistEnabled = persistEnabled;
         ConfigKind = configKind;
         Token = token;
@@ -56,9 +60,13 @@ public sealed partial class ProviderSettingItemViewModel : ObservableObject
 
     public string DisplayName { get; }
 
+    public string UsageLinkText { get; }
+
+    public Uri UsageLinkUri { get; }
+
     public ProviderConfigKind ConfigKind { get; }
 
-    public bool HasConfig => ConfigKind != ProviderConfigKind.None;
+    public bool HasTokenConfig => ConfigKind != ProviderConfigKind.None;
 
     public string TokenPlaceholder => Token?.Placeholder ?? string.Empty;
 
@@ -142,13 +150,7 @@ public sealed partial class ProviderSettingItemViewModel : ObservableObject
     public Task ClearTokenAsync() => _owner.ClearTokenAsync(this);
 
     [RelayCommand]
-    private void ToggleExpanded()
-    {
-        if (HasConfig)
-        {
-            IsExpanded = !IsExpanded;
-        }
-    }
+    private void ToggleExpanded() => IsExpanded = !IsExpanded;
 
     [RelayCommand]
     private void ToggleTokenEditor() => IsTokenEditorOpen = !IsTokenEditorOpen;

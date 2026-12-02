@@ -13,5 +13,7 @@ public enum ReadingAlert
     SignInRequired = 1,
 
     /// <summary>The live quota could not be read; the reading carries only cost data or a stale quota.</summary>
-    QuotaUnavailable = 2
+    QuotaUnavailable = 2,
+
+    CheckInProgress = 3
 }

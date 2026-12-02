@@ -124,9 +124,7 @@ namespace costats.App.Services
 
             if (!wasVisible)
             {
-                // Pick the tab before positioning: the selected provider decides the widget's height.
                 _viewModel.SyncSettings();
-                _viewModel.SelectFirstAvailableTab();
             }
 
             PositionWidget();
