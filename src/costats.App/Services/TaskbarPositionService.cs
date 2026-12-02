@@ -3,23 +3,33 @@ using System.Windows;
 
 namespace costats.App.Services;
 
+public readonly record struct WidgetPlacement(Point Position, bool IsTopAnchored, Rect WorkArea);
+
 public sealed class TaskbarPositionService
 {
-    public Point GetWidgetPosition(double width, double height, double margin)
+    public Point GetWidgetPosition(double width, double height, double margin) =>
+        GetWidgetPlacement(width, height, margin).Position;
+
+    public WidgetPlacement GetWidgetPlacement(double width, double height, double margin)
     {
         if (TryGetTaskbarEdge(out var edge, out var workArea))
         {
-            return edge switch
+            var position = edge switch
             {
                 TaskbarEdge.Top => new Point(workArea.Right - width - margin, workArea.Top + margin),
                 TaskbarEdge.Left => new Point(workArea.Left + margin, workArea.Bottom - height - margin),
                 TaskbarEdge.Right => new Point(workArea.Right - width - margin, workArea.Bottom - height - margin),
                 _ => new Point(workArea.Right - width - margin, workArea.Bottom - height - margin)
             };
+
+            return new WidgetPlacement(position, edge == TaskbarEdge.Top, workArea);
         }
 
         var fallback = SystemParameters.WorkArea;
-        return new Point(fallback.Right - width - margin, fallback.Bottom - height - margin);
+        return new WidgetPlacement(
+            new Point(fallback.Right - width - margin, fallback.Bottom - height - margin),
+            IsTopAnchored: false,
+            fallback);
     }
 
     private static bool TryGetTaskbarEdge(out TaskbarEdge edge, out Rect workArea)

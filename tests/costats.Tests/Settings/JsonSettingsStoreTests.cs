@@ -15,11 +15,19 @@ public sealed class JsonSettingsStoreTests : IDisposable
     {
         var store = new JsonSettingsStore(SettingsPath);
 
-        await store.SaveAsync(new AppSettings { ClaudeEnabled = false, RefreshMinutes = 10 }, CancellationToken.None);
+        await store.SaveAsync(
+            new AppSettings
+            {
+                ClaudeEnabled = false,
+                RefreshMinutes = 10,
+                WidgetDisplayMode = WidgetDisplayMode.Overview
+            },
+            CancellationToken.None);
         var loaded = await store.LoadAsync(CancellationToken.None);
 
         Assert.False(loaded.ClaudeEnabled);
         Assert.Equal(10, loaded.RefreshMinutes);
+        Assert.Equal(WidgetDisplayMode.Overview, loaded.WidgetDisplayMode);
     }
 
     [Fact]

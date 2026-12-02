@@ -3,6 +3,7 @@ namespace costats.Application.Settings;
 public sealed class AppSettings
 {
     public AppThemeMode AppThemeMode { get; set; } = AppThemeMode.System;
+    public WidgetDisplayMode WidgetDisplayMode { get; set; } = WidgetDisplayMode.Tabbed;
 
     public int RefreshMinutes { get; set; } = 5;
     public string Hotkey { get; set; } = "Ctrl+Alt+U";

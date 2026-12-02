@@ -38,6 +38,46 @@ public sealed class ProgressWidthConverter : IMultiValueConverter
 }
 
 /// <summary>
+/// Converts progress bar value, maximum, and actual width to the indicator width,
+/// keeping small non-zero values visible as a rounded pill.
+/// </summary>
+public sealed class OverviewProgressWidthConverter : IMultiValueConverter
+{
+    private const double DefaultMinimumVisibleWidth = 6.0;
+
+    public static OverviewProgressWidthConverter Instance { get; } = new();
+
+    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
+    {
+        if (values.Length < 3 ||
+            values[0] is not double value ||
+            values[1] is not double maximum ||
+            values[2] is not double actualWidth)
+        {
+            return 0.0;
+        }
+
+        if (maximum <= 0 || actualWidth <= 0 || value <= 0)
+        {
+            return 0.0;
+        }
+
+        var minWidth = values.Length >= 4 && values[3] is double actualHeight && actualHeight > 0
+            ? actualHeight
+            : DefaultMinimumVisibleWidth;
+
+        var ratio = Math.Clamp(value / maximum, 0, 1);
+        var width = ratio * actualWidth;
+        return Math.Min(actualWidth, Math.Max(minWidth, width));
+    }
+
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)
+    {
+        throw new NotSupportedException();
+    }
+}
+
+/// <summary>
 /// Converts a string to Visibility (Collapsed if null or empty).
 /// </summary>
 public sealed class StringToVisibilityConverter : IValueConverter

@@ -21,6 +21,9 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
     [ObservableProperty]
     private bool needsSignIn;
 
+    [ObservableProperty]
+    private bool isExpanded;
+
     // Session metrics
     [ObservableProperty]
     private double sessionProgress;
@@ -74,6 +77,9 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
     private string todayCostText = "--";
 
     [ObservableProperty]
+    private string weekCostText = "--";
+
+    [ObservableProperty]
     private string monthCostText = "--";
 
     [ObservableProperty]
@@ -84,7 +90,112 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
     private string todayTokensText = "--";
 
     [ObservableProperty]
+    private string weekTokensText = "--";
+
+    [ObservableProperty]
     private string monthTokensText = "--";
+
+    public decimal TodayCostUsd { get; private set; }
+
+    public decimal WeekCostUsd { get; private set; }
+
+    public decimal MonthCostUsd { get; private set; }
+
+    public long TodayTokensCount { get; private set; }
+
+    public long WeekTokensCount { get; private set; }
+
+    public long MonthTokensCount { get; private set; }
+
+    public string SessionBarLabel => ProviderId.ToLowerInvariant() switch
+    {
+        "copilot" => "Premium",
+        "cursor" => "Models",
+        _ => "Session"
+    };
+
+    public string WeekBarLabel => ProviderId.ToLowerInvariant() switch
+    {
+        "copilot" => "Chat",
+        "cursor" => "API",
+        _ => "Weekly"
+    };
+
+    public string CompactSessionValue => FormatCompactUsage(SessionUsageLabel);
+
+    public string CompactWeekValue => FormatCompactUsage(WeekUsageLabel);
+
+    public string CompactSessionReset => FormatCompactReset(SessionResetText);
+
+    public string CompactWeekReset => FormatCompactReset(WeekResetText);
+
+    public string CompactTodayCostText => UsageFormatter.FormatCompactCurrency(TodayCostUsd);
+
+    public string CompactTodayTokensText => UsageFormatter.FormatCompactTokenCount(TodayTokensCount);
+
+    public string CompactMonthCostText => UsageFormatter.FormatCompactCurrency(MonthCostUsd);
+
+    public string CompactMonthTokensText => UsageFormatter.FormatCompactTokenCount(MonthTokensCount);
+
+    public bool ShowsCost => HasCostData && !ProviderId.Equals("copilot", StringComparison.OrdinalIgnoreCase);
+
+    public string OverviewTooltip
+    {
+        get
+        {
+            var lines = new List<string>();
+            var title = string.IsNullOrWhiteSpace(PlanText) ? DisplayName : $"{DisplayName} ({PlanText})";
+            if (!string.IsNullOrWhiteSpace(title))
+            {
+                lines.Add(title);
+            }
+
+            if (!string.IsNullOrWhiteSpace(StatusSummary))
+            {
+                lines.Add(StatusSummary);
+            }
+
+            AddWindowTooltipLine(lines, SessionBarLabel, SessionUsageLabel, SessionResetText);
+            AddWindowTooltipLine(lines, WeekBarLabel, WeekUsageLabel, WeekResetText);
+
+            if (!string.IsNullOrWhiteSpace(WeekPaceText))
+            {
+                lines.Add(WeekPaceText);
+            }
+
+            if (ShowsCost)
+            {
+                lines.Add($"Today: {TodayCostText} ({TodayTokensText} tokens)");
+                lines.Add($"Last 7 days: {WeekCostText} ({WeekTokensText} tokens)");
+                lines.Add($"Last 30 days: {MonthCostText} ({MonthTokensText} tokens)");
+            }
+
+            return string.Join(Environment.NewLine, lines);
+        }
+    }
+
+    private static void AddWindowTooltipLine(List<string> lines, string label, string usageLabel, string resetText)
+    {
+        var hasUsage = !string.IsNullOrWhiteSpace(usageLabel) && usageLabel != "--";
+        var hasReset = !string.IsNullOrWhiteSpace(resetText);
+        if (!hasUsage && !hasReset)
+        {
+            return;
+        }
+
+        if (hasUsage && hasReset)
+        {
+            lines.Add($"{label}: {usageLabel} ({resetText})");
+        }
+        else if (hasUsage)
+        {
+            lines.Add($"{label}: {usageLabel}");
+        }
+        else
+        {
+            lines.Add($"{label}: {resetText}");
+        }
+    }
 
     // Legacy properties for compatibility
     [ObservableProperty]
@@ -95,6 +206,15 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
 
     [ObservableProperty]
     private string creditsText = "--";
+
+    public static ProviderPulseViewModel CreatePlaceholder(string providerId, string displayName)
+    {
+        return new ProviderPulseViewModel
+        {
+            ProviderId = providerId,
+            DisplayName = displayName
+        };
+    }
 
     public static ProviderPulseViewModel FromReading(ProviderReading reading, string displayNameFallback)
     {
@@ -244,12 +364,32 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
         // Today's consumption
         var todayTokens = consumption.TodayTokens.TotalConsumed;
         var todayCost = consumption.TodayCostUsd;
+        vm.TodayTokensCount = todayTokens;
+        vm.TodayCostUsd = todayCost;
         vm.TodayCostText = UsageFormatter.FormatCurrency(todayCost);
         vm.TodayTokensText = UsageFormatter.FormatTokenCount(todayTokens);
+
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var weekStart = today.AddDays(-6);
+        var weekSlices = consumption.DailyBreakdown
+            .Where(slice => slice.Period >= weekStart && slice.Period <= today)
+            .ToList();
+        var weekCost = weekSlices.Count > 0
+            ? weekSlices.Sum(slice => slice.ComputedCostUsd)
+            : todayCost;
+        var weekTokens = weekSlices.Count > 0
+            ? weekSlices.Aggregate(TokenLedger.Empty, (acc, slice) => acc.Combine(slice.Tokens)).TotalConsumed
+            : todayTokens;
+        vm.WeekTokensCount = weekTokens;
+        vm.WeekCostUsd = weekCost;
+        vm.WeekCostText = UsageFormatter.FormatCurrency(weekCost);
+        vm.WeekTokensText = UsageFormatter.FormatTokenCount(weekTokens);
 
         // Rolling window consumption
         var windowTokens = consumption.RollingWindowTokens.TotalConsumed;
         var windowCost = consumption.RollingWindowCostUsd;
+        vm.MonthTokensCount = windowTokens;
+        vm.MonthCostUsd = windowCost;
         vm.MonthCostText = UsageFormatter.FormatCurrency(windowCost);
         vm.MonthTokensText = UsageFormatter.FormatTokenCount(windowTokens);
 
@@ -275,6 +415,50 @@ public sealed partial class ProviderPulseViewModel : ObservableObject
         }
 
         return Math.Clamp((double)used.Value / limit.Value * 100, 0, 100);
+    }
+
+    private static string FormatCompactUsage(string usageLabel)
+    {
+        if (string.IsNullOrWhiteSpace(usageLabel))
+        {
+            return "--";
+        }
+
+        const string usedSuffix = " used";
+        if (usageLabel.EndsWith(usedSuffix, StringComparison.OrdinalIgnoreCase))
+        {
+            return usageLabel[..^usedSuffix.Length];
+        }
+
+        const string tokensSuffix = " tokens";
+        if (usageLabel.EndsWith(tokensSuffix, StringComparison.OrdinalIgnoreCase))
+        {
+            return usageLabel[..^tokensSuffix.Length];
+        }
+
+        return usageLabel;
+    }
+
+    private static string FormatCompactReset(string resetText)
+    {
+        if (string.IsNullOrWhiteSpace(resetText))
+        {
+            return string.Empty;
+        }
+
+        const string resetsInPrefix = "Resets in ";
+        if (resetText.StartsWith(resetsInPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return resetText[resetsInPrefix.Length..];
+        }
+
+        const string resetsPrefix = "Resets ";
+        if (resetText.StartsWith(resetsPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return resetText[resetsPrefix.Length..];
+        }
+
+        return resetText;
     }
 
     private static string FormatUsageLabel(double usedPercent, long? used, long? limit)

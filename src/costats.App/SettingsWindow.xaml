@@ -458,6 +458,21 @@
                             </StackPanel>
                         </DockPanel>
                     </Border>
+                    <Border Style="{StaticResource CardRow}">
+                        <DockPanel>
+                            <ComboBox DockPanel.Dock="Right"
+                                      Width="130"
+                                      VerticalAlignment="Center"
+                                      Style="{StaticResource SettingsComboBox}"
+                                      ItemsSource="{Binding DisplayModeOptions}"
+                                      SelectedItem="{Binding SelectedDisplayModeOption}"
+                                      AutomationProperties.Name="Display style" />
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+                                <TextBlock Text="Display style" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="Show one provider per tab or all at once" Style="{StaticResource RowSubtitle}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
 
                     <TextBlock Text="AUTOMATION" Style="{StaticResource SectionLabel}" />
                     <Border Style="{StaticResource CardRow}">

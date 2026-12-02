@@ -21,22 +21,17 @@ namespace costats.App.Services
         private readonly SettingsWindow _settingsWindow;
         private readonly IPulseOrchestrator _pulseOrchestrator;
         private readonly PulseViewModel _viewModel;
-        private readonly TaskbarPositionService _taskbarPosition;
-
-        private const double EstimatedWidgetHeight = 560;
 
         public TrayHost(
             PulseViewModel viewModel,
             GlassWidgetWindow widgetWindow,
             SettingsWindow settingsWindow,
-            IPulseOrchestrator pulseOrchestrator,
-            TaskbarPositionService taskbarPosition)
+            IPulseOrchestrator pulseOrchestrator)
         {
             _viewModel = viewModel;
             _widgetWindow = widgetWindow;
             _settingsWindow = settingsWindow;
             _pulseOrchestrator = pulseOrchestrator;
-            _taskbarPosition = taskbarPosition;
 
             _taskbarIcon = new TaskbarIcon();
             _taskbarIcon.Icon = CreateIcon();
@@ -46,7 +41,6 @@ namespace costats.App.Services
             _taskbarIcon.ForceCreate(enablesEfficiencyMode: false);
 
             SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
-            _widgetWindow.SizeChanged += OnWidgetSizeChanged;
         }
 
         private void OnTrayLeftClick(object? sender, EventArgs e)
@@ -145,18 +139,17 @@ namespace costats.App.Services
 
             _widgetWindow.Activate();
 
-            // Silent refresh for the currently selected provider when panel opens
             if (!wasVisible)
             {
-                _ = RefreshSelectedProviderAsync().ContinueWith(
+                _ = RefreshVisibleProvidersAsync().ContinueWith(
                     t => Log.Warning(t.Exception!.GetBaseException(), "Silent provider refresh failed"),
                     TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
             }
         }
 
-        private Task RefreshSelectedProviderAsync()
+        private Task RefreshVisibleProvidersAsync()
         {
-            return _viewModel.RefreshSelectedProviderSilentlyAsync();
+            return _viewModel.RefreshForOpenSilentlyAsync();
         }
 
         public void HideWidget()
@@ -178,19 +171,10 @@ namespace costats.App.Services
 
         public void Dispose()
         {
-            _widgetWindow.SizeChanged -= OnWidgetSizeChanged;
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
             _taskbarIcon.Dispose();
             _widgetWindow.Close();
             _settingsWindow.Close();
-        }
-
-        private void OnWidgetSizeChanged(object sender, SizeChangedEventArgs e)
-        {
-            if (_widgetWindow.IsVisible)
-            {
-                PositionWidget();
-            }
         }
 
         private void OnDisplaySettingsChanged(object? sender, EventArgs e)
@@ -203,10 +187,7 @@ namespace costats.App.Services
 
         private void PositionWidget()
         {
-            var height = _widgetWindow.ActualHeight > 0 ? _widgetWindow.ActualHeight : EstimatedWidgetHeight;
-            var position = _taskbarPosition.GetWidgetPosition(_widgetWindow.Width, height, 12);
-            _widgetWindow.Left = position.X;
-            _widgetWindow.Top = position.Y;
+            _widgetWindow.DockToTaskbar();
         }
     }
 }

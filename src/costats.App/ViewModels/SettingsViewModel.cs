@@ -20,6 +20,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
     private readonly ISettingsStore _settingsStore;
     private readonly AppSettings _settings;
     private readonly IPulseOrchestrator _pulseOrchestrator;
+    private readonly PulseViewModel _pulseViewModel;
     private readonly ICredentialVault _credentialVault;
     private readonly ThemeService _themeService;
     private readonly StartupUpdateCoordinator? _updateCoordinator;
@@ -33,6 +34,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
         ISettingsStore settingsStore,
         AppSettings settings,
         IPulseOrchestrator pulseOrchestrator,
+        PulseViewModel pulseViewModel,
         ICredentialVault credentialVault,
         ThemeService themeService,
         CopilotUsageFetcher copilotFetcher,
@@ -42,11 +44,13 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
         _settingsStore = settingsStore;
         _settings = settings;
         _pulseOrchestrator = pulseOrchestrator;
+        _pulseViewModel = pulseViewModel;
         _credentialVault = credentialVault;
         _themeService = themeService;
         _updateCoordinator = updateCoordinator;
 
         appThemeMode = settings.AppThemeMode;
+        widgetDisplayMode = settings.WidgetDisplayMode;
         refreshMinutes = settings.RefreshMinutes;
         startAtLogin = StartupRegistration.IsEnabled();
 
@@ -108,6 +112,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
     private AppThemeMode appThemeMode;
 
     [ObservableProperty]
+    private WidgetDisplayMode widgetDisplayMode;
+
+    [ObservableProperty]
     private int refreshMinutes;
 
     [ObservableProperty]
@@ -145,6 +152,12 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
         new ThemeOption(AppThemeMode.Dark, "Dark"),
     };
 
+    public static IReadOnlyList<DisplayModeOption> DisplayModeOptions { get; } = new[]
+    {
+        new DisplayModeOption(WidgetDisplayMode.Tabbed, "Tabbed"),
+        new DisplayModeOption(WidgetDisplayMode.Overview, "All providers"),
+    };
+
     public ThemeOption SelectedThemeOption
     {
         get => ThemeOptions.FirstOrDefault(option => option.Mode == AppThemeMode) ?? ThemeOptions[0];
@@ -153,6 +166,19 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
             if (value is not null && AppThemeMode != value.Mode)
             {
                 AppThemeMode = value.Mode;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public DisplayModeOption SelectedDisplayModeOption
+    {
+        get => DisplayModeOptions.FirstOrDefault(option => option.Mode == WidgetDisplayMode) ?? DisplayModeOptions[0];
+        set
+        {
+            if (value is not null && WidgetDisplayMode != value.Mode)
+            {
+                WidgetDisplayMode = value.Mode;
                 OnPropertyChanged();
             }
         }
@@ -177,6 +203,14 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
         _themeService.ApplyTheme(value);
         _ = SaveSettingsAsync();
         OnPropertyChanged(nameof(SelectedThemeOption));
+    }
+
+    partial void OnWidgetDisplayModeChanged(WidgetDisplayMode value)
+    {
+        _settings.WidgetDisplayMode = value;
+        _pulseViewModel.DisplayMode = value;
+        _ = SaveSettingsAsync();
+        OnPropertyChanged(nameof(SelectedDisplayModeOption));
     }
 
     partial void OnRefreshMinutesChanged(int value)
@@ -211,6 +245,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IObserver<Puls
 
         provider.SetEnabled(enable);
         provider.PersistEnabled(enable);
+        _pulseViewModel.SyncSettings();
         _ = SaveSettingsAsync();
         UpdateEnabledProviderCount();
 
@@ -527,6 +562,11 @@ public sealed record RefreshOption(int Minutes, string Label)
 }
 
 public sealed record ThemeOption(AppThemeMode Mode, string Label)
+{
+    public override string ToString() => Label;
+}
+
+public sealed record DisplayModeOption(WidgetDisplayMode Mode, string Label)
 {
     public override string ToString() => Label;
 }

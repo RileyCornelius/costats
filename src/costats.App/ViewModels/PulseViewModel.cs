@@ -23,41 +23,77 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
     private readonly AppSettings _settings;
     private readonly IDisposable _subscription;
     private readonly Dictionary<string, string> _displayNames;
+    private readonly HashSet<string> _expandedProviderIds = new(StringComparer.OrdinalIgnoreCase);
 
     public PulseViewModel(IPulseOrchestrator orchestrator, AppSettings settings, IEnumerable<ISignalSource> sources)
     {
         _orchestrator = orchestrator;
         _settings = settings;
-        SyncEnabledProviders();
-        selectedTabIndex = FirstAvailableTabIndex;
+        displayMode = settings.WidgetDisplayMode;
         _displayNames = sources
             .Select(source => source.Profile)
             .GroupBy(profile => profile.ProviderId)
             .ToDictionary(group => group.Key, group => group.First().DisplayName, StringComparer.OrdinalIgnoreCase);
 
+        claude = ProviderPulseViewModel.CreatePlaceholder(ProviderCatalog.Claude.ProviderId, GetDisplayName(ProviderCatalog.Claude.ProviderId, ProviderCatalog.Claude.DisplayName));
+        codex = ProviderPulseViewModel.CreatePlaceholder(ProviderCatalog.Codex.ProviderId, GetDisplayName(ProviderCatalog.Codex.ProviderId, ProviderCatalog.Codex.DisplayName));
+        copilot = ProviderPulseViewModel.CreatePlaceholder(ProviderCatalog.Copilot.ProviderId, GetDisplayName(ProviderCatalog.Copilot.ProviderId, ProviderCatalog.Copilot.DisplayName));
+        cursor = ProviderPulseViewModel.CreatePlaceholder(ProviderCatalog.Cursor.ProviderId, GetDisplayName(ProviderCatalog.Cursor.ProviderId, ProviderCatalog.Cursor.DisplayName));
+        antigravity = ProviderPulseViewModel.CreatePlaceholder(ProviderCatalog.Antigravity.ProviderId, GetDisplayName(ProviderCatalog.Antigravity.ProviderId, ProviderCatalog.Antigravity.DisplayName));
+
         Providers = new ObservableCollection<ProviderPulseViewModel>();
+        SyncEnabledProviders();
+        selectedTabIndex = FirstAvailableTabIndex;
+        RebuildEnabledProviders();
         _subscription = orchestrator.PulseStream.Subscribe(this);
     }
 
     public ObservableCollection<ProviderPulseViewModel> Providers { get; }
 
     [ObservableProperty]
+    private WidgetDisplayMode displayMode;
+
+    public bool IsTabbedMode => DisplayMode == WidgetDisplayMode.Tabbed;
+
+    public bool IsOverviewMode => DisplayMode == WidgetDisplayMode.Overview;
+
+    public double WidgetWidth => 360.0;
+
+    [ObservableProperty]
+    private bool hasTotalCostData;
+
+    [ObservableProperty]
+    private string compactTotalTodayCostText = "--";
+
+    [ObservableProperty]
+    private string compactTotalTodayTokensText = string.Empty;
+
+    [ObservableProperty]
+    private string compactTotalMonthCostText = "--";
+
+    [ObservableProperty]
+    private string compactTotalMonthTokensText = string.Empty;
+
+    [ObservableProperty]
+    private string totalCostTooltip = string.Empty;
+
+    [ObservableProperty]
     private string lastUpdated = "Never";
 
     [ObservableProperty]
-    private ProviderPulseViewModel claude = new();
+    private ProviderPulseViewModel claude;
 
     [ObservableProperty]
-    private ProviderPulseViewModel codex = new();
+    private ProviderPulseViewModel codex;
 
     [ObservableProperty]
-    private ProviderPulseViewModel copilot = new();
+    private ProviderPulseViewModel copilot;
 
     [ObservableProperty]
-    private ProviderPulseViewModel cursor = new();
+    private ProviderPulseViewModel cursor;
 
     [ObservableProperty]
-    private ProviderPulseViewModel antigravity = new();
+    private ProviderPulseViewModel antigravity;
 
     [ObservableProperty]
     private string updatedLabel = "Updated never";
@@ -117,6 +153,45 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
 
     public void SelectFirstAvailableTab() => SelectedTabIndex = FirstAvailableTabIndex;
 
+    public void ToggleProviderExpanded(ProviderPulseViewModel? provider)
+    {
+        if (provider is null || !provider.ShowsCost)
+        {
+            return;
+        }
+
+        if (!_expandedProviderIds.Remove(provider.ProviderId))
+        {
+            _expandedProviderIds.Add(provider.ProviderId);
+        }
+
+        SyncExpandedState();
+    }
+
+    private void SyncExpandedState()
+    {
+        Claude.IsExpanded = Claude.ShowsCost && _expandedProviderIds.Contains(Claude.ProviderId);
+        Codex.IsExpanded = Codex.ShowsCost && _expandedProviderIds.Contains(Codex.ProviderId);
+        Copilot.IsExpanded = Copilot.ShowsCost && _expandedProviderIds.Contains(Copilot.ProviderId);
+        Cursor.IsExpanded = Cursor.ShowsCost && _expandedProviderIds.Contains(Cursor.ProviderId);
+        Antigravity.IsExpanded = Antigravity.ShowsCost && _expandedProviderIds.Contains(Antigravity.ProviderId);
+    }
+
+    public void SyncSettings()
+    {
+        SyncEnabledProviders();
+        if (!IsTabAvailable(SelectedTabIndex))
+        {
+            SelectFirstAvailableTab();
+        }
+
+        RebuildEnabledProviders();
+        OnPropertyChanged(nameof(SelectedProvider));
+    }
+
+    private string GetDisplayName(string providerId, string fallback) =>
+        _displayNames.TryGetValue(providerId, out var name) ? name : fallback;
+
     private void SyncEnabledProviders()
     {
         IsClaudeEnabled = _settings.ClaudeEnabled;
@@ -126,10 +201,118 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
         IsAntigravityEnabled = _settings.AntigravityEnabled;
     }
 
+    private void RebuildEnabledProviders()
+    {
+        var enabled = new List<ProviderPulseViewModel>(TabProviderIds.Length);
+        if (IsClaudeEnabled) enabled.Add(Claude);
+        if (IsCodexEnabled) enabled.Add(Codex);
+        if (IsCopilotEnabled) enabled.Add(Copilot);
+        if (IsCursorEnabled) enabled.Add(Cursor);
+        if (IsAntigravityEnabled) enabled.Add(Antigravity);
+
+        if (_expandedProviderIds.Count > 0)
+        {
+            var expandableIds = enabled
+                .Where(p => p.ShowsCost)
+                .Select(p => p.ProviderId)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            _expandedProviderIds.IntersectWith(expandableIds);
+        }
+
+        SyncExpandedState();
+
+        if (Providers.Count == enabled.Count)
+        {
+            for (var i = 0; i < enabled.Count; i++)
+            {
+                if (!ReferenceEquals(Providers[i], enabled[i]))
+                {
+                    Providers[i] = enabled[i];
+                }
+            }
+        }
+        else
+        {
+            Providers.Clear();
+            foreach (var provider in enabled)
+            {
+                Providers.Add(provider);
+            }
+        }
+
+        var costProviders = enabled.Where(p => p.ShowsCost).ToList();
+        HasTotalCostData = costProviders.Count > 0;
+        if (HasTotalCostData)
+        {
+            var todayCost = costProviders.Sum(p => p.TodayCostUsd);
+            var todayTokens = costProviders.Sum(p => p.TodayTokensCount);
+            var weekCost = costProviders.Sum(p => p.WeekCostUsd);
+            var weekTokens = costProviders.Sum(p => p.WeekTokensCount);
+            var monthCost = costProviders.Sum(p => p.MonthCostUsd);
+            var monthTokens = costProviders.Sum(p => p.MonthTokensCount);
+
+            var todayCostText = UsageFormatter.FormatCurrency(todayCost);
+            var todayTokensText = UsageFormatter.FormatTokenCount(todayTokens);
+            var monthCostText = UsageFormatter.FormatCurrency(monthCost);
+            var monthTokensText = UsageFormatter.FormatTokenCount(monthTokens);
+            CompactTotalTodayCostText = UsageFormatter.FormatCompactCurrency(todayCost);
+            CompactTotalTodayTokensText = UsageFormatter.FormatCompactTokenCount(todayTokens);
+            CompactTotalMonthCostText = UsageFormatter.FormatCompactCurrency(monthCost);
+            CompactTotalMonthTokensText = UsageFormatter.FormatCompactTokenCount(monthTokens);
+            TotalCostTooltip =
+                $"Today: {todayCostText} ({todayTokensText} tokens){Environment.NewLine}" +
+                $"Last 7 days: {UsageFormatter.FormatCurrency(weekCost)} ({UsageFormatter.FormatTokenCount(weekTokens)} tokens){Environment.NewLine}" +
+                $"Last 30 days: {monthCostText} ({monthTokensText} tokens)";
+        }
+        else
+        {
+            CompactTotalTodayCostText = "--";
+            CompactTotalTodayTokensText = string.Empty;
+            CompactTotalMonthCostText = "--";
+            CompactTotalMonthTokensText = string.Empty;
+            TotalCostTooltip = string.Empty;
+        }
+    }
+
+    partial void OnDisplayModeChanged(WidgetDisplayMode value)
+    {
+        OnPropertyChanged(nameof(IsTabbedMode));
+        OnPropertyChanged(nameof(IsOverviewMode));
+        OnPropertyChanged(nameof(WidgetWidth));
+    }
+
     partial void OnSelectedTabIndexChanged(int value)
     {
         OnPropertyChanged(nameof(SelectedProvider));
         OnPropertyChanged(nameof(SelectedProviderId));
+    }
+
+    /// <summary>
+    /// Silently refresh the currently visible provider(s) when the widget opens.
+    /// </summary>
+    public async Task RefreshForOpenSilentlyAsync()
+    {
+        if (!IsOverviewMode)
+        {
+            await RefreshSelectedProviderSilentlyAsync();
+            return;
+        }
+
+        var enabledIds = Enumerable.Range(0, TabProviderIds.Length)
+            .Where(IsTabAvailable)
+            .Select(index => TabProviderIds[index])
+            .ToList();
+
+        foreach (var providerId in enabledIds)
+        {
+            try
+            {
+                await _orchestrator.RefreshProviderAsync(providerId, CancellationToken.None);
+            }
+            catch
+            {
+            }
+        }
     }
 
     /// <summary>
@@ -185,7 +368,6 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
             // Only update provider data if we have providers (keep last state during refresh)
             if (value.Providers.Count > 0)
             {
-                var newProviders = new List<ProviderPulseViewModel>();
                 ProviderPulseViewModel? newCodex = null;
                 ProviderPulseViewModel? newClaude = null;
                 ProviderPulseViewModel? newCopilot = null;
@@ -200,9 +382,8 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
                         continue;
                     }
 
-                    var displayName = _displayNames.TryGetValue(providerId, out var name) ? name : providerId;
+                    var displayName = GetDisplayName(providerId, providerId);
                     var vm = ProviderPulseViewModel.FromReading(reading, displayName);
-                    newProviders.Add(vm);
 
                     switch (tabIndex)
                     {
@@ -219,16 +400,16 @@ public sealed partial class PulseViewModel : ObservableObject, IObserver<PulseSt
                 if (newCopilot is not null) Copilot = newCopilot;
                 if (newCursor is not null) Cursor = newCursor;
                 if (newAntigravity is not null) Antigravity = newAntigravity;
-
-                Providers.Clear();
-                foreach (var p in newProviders) Providers.Add(p);
             }
+
+            RebuildEnabledProviders();
 
             // Only notify SelectedProvider if the reference actually changed
             OnPropertyChanged(nameof(SelectedProvider));
 
-            LastUpdated = value.LastRefresh.ToLocalTime().ToString("g");
-            UpdatedLabel = $"Updated {value.LastRefresh.ToLocalTime():t}";
+            var localRefresh = value.LastRefresh.ToLocalTime();
+            LastUpdated = localRefresh.ToString("g");
+            UpdatedLabel = $"Updated {localRefresh:t}";
         });
     }
 

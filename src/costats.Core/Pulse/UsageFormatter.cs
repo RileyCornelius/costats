@@ -108,6 +108,137 @@ public static class UsageFormatter
     }
 
     /// <summary>
+    /// Format a currency amount compactly to keep width steady, e.g. "$5.92", "$11.60", "$283.1", "$1.43k".
+    /// </summary>
+    public static string FormatCompactCurrency(decimal amount)
+    {
+        var culture = CultureInfo.InvariantCulture;
+        var negative = amount < 0;
+        var value = Math.Abs(amount);
+        var sign = negative ? "-" : string.Empty;
+
+        if (value >= 1_000_000_000m)
+        {
+            return $"{sign}${FormatThreeDigit((double)(value / 1_000_000_000m), trimTrailingZeros: false, culture)}B";
+        }
+
+        if (value >= 1_000_000m)
+        {
+            var scaled = (double)(value / 1_000_000m);
+            if (Math.Round(scaled, 0, MidpointRounding.AwayFromZero) >= 1000)
+            {
+                return $"{sign}$1.00B";
+            }
+
+            return $"{sign}${FormatThreeDigit(scaled, trimTrailingZeros: false, culture)}M";
+        }
+
+        if (value >= 1_000m)
+        {
+            var scaled = (double)(value / 1_000m);
+            if (Math.Round(scaled, 0, MidpointRounding.AwayFromZero) >= 1000)
+            {
+                return $"{sign}$1.00M";
+            }
+
+            return $"{sign}${FormatThreeDigit(scaled, trimTrailingZeros: false, culture)}k";
+        }
+
+        if (value >= 100m)
+        {
+            var rounded = Math.Round((double)value, 1, MidpointRounding.AwayFromZero);
+            if (rounded >= 1000)
+            {
+                return $"{sign}$1.00k";
+            }
+
+            return $"{sign}${rounded.ToString("0.0", culture)}";
+        }
+
+        var smallRounded = Math.Round((double)value, 2, MidpointRounding.AwayFromZero);
+        if (smallRounded == 0)
+        {
+            return "$0.00";
+        }
+
+        if (smallRounded >= 100)
+        {
+            return $"{sign}${smallRounded.ToString("0.0", culture)}";
+        }
+
+        return $"{sign}${smallRounded.ToString("0.00", culture)}";
+    }
+
+    /// <summary>
+    /// Format a token count compactly to at most 3 significant digits, e.g. "920k", "8.4M", "442M", "1.43k", "1.5B".
+    /// </summary>
+    public static string FormatCompactTokenCount(long tokens)
+    {
+        var culture = CultureInfo.InvariantCulture;
+        var value = Math.Abs(tokens);
+
+        if (value >= 1_000_000_000_000)
+        {
+            return $"{FormatThreeDigit(value / 1_000_000_000_000.0, trimTrailingZeros: true, culture)}T";
+        }
+
+        if (value >= 1_000_000_000)
+        {
+            var scaled = value / 1_000_000_000.0;
+            if (Math.Round(scaled, 0, MidpointRounding.AwayFromZero) >= 1000)
+            {
+                return "1T";
+            }
+
+            return $"{FormatThreeDigit(scaled, trimTrailingZeros: true, culture)}B";
+        }
+
+        if (value >= 1_000_000)
+        {
+            var scaled = value / 1_000_000.0;
+            if (Math.Round(scaled, 0, MidpointRounding.AwayFromZero) >= 1000)
+            {
+                return "1B";
+            }
+
+            return $"{FormatThreeDigit(scaled, trimTrailingZeros: true, culture)}M";
+        }
+
+        if (value >= 1_000)
+        {
+            var scaled = value / 1_000.0;
+            if (Math.Round(scaled, 0, MidpointRounding.AwayFromZero) >= 1000)
+            {
+                return "1M";
+            }
+
+            return $"{FormatThreeDigit(scaled, trimTrailingZeros: true, culture)}k";
+        }
+
+        return value.ToString(culture);
+    }
+
+    private static string FormatThreeDigit(double scaled, bool trimTrailingZeros, CultureInfo culture)
+    {
+        var oneDecimal = trimTrailingZeros ? "0.#" : "0.0";
+        var twoDecimals = trimTrailingZeros ? "0.##" : "0.00";
+
+        if (scaled >= 100)
+        {
+            return Math.Round(scaled, 0, MidpointRounding.AwayFromZero).ToString("0", culture);
+        }
+
+        if (scaled >= 10)
+        {
+            var rounded = Math.Round(scaled, 1, MidpointRounding.AwayFromZero);
+            return rounded >= 100 ? rounded.ToString("0", culture) : rounded.ToString(oneDecimal, culture);
+        }
+
+        var small = Math.Round(scaled, 2, MidpointRounding.AwayFromZero);
+        return small >= 10 ? small.ToString(oneDecimal, culture) : small.ToString(twoDecimals, culture);
+    }
+
+    /// <summary>
     /// Format a token count like "15K" or "218M".
     /// </summary>
     public static string FormatTokenCount(long tokens)

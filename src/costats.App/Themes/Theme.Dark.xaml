@@ -45,4 +45,64 @@
     <SolidColorBrush x:Key="StatusOkBrush" Color="#6EE7B7" />
     <SolidColorBrush x:Key="StatusWarningBrush" Color="#FDBA74" />
     <SolidColorBrush x:Key="SwitchKnobOffBrush" Color="#ABABAB" />
+    <LinearGradientBrush x:Key="OverviewTrackBrush" StartPoint="0.5,0" EndPoint="0.5,1">
+        <GradientStop Color="#272727" Offset="0" />
+        <GradientStop Color="#313131" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="OverviewTrackElevatedBrush" Color="#1C1C1C" />
+    <SolidColorBrush x:Key="OverviewRowHoverBrush" Color="#2A2A2A" />
+    <SolidColorBrush x:Key="OverviewDividerBrush" Color="#303030" />
+    <SolidColorBrush x:Key="OverviewTextPrimaryBrush" Color="#F3F3F3" />
+    <SolidColorBrush x:Key="OverviewTextSecondaryBrush" Color="#C8C8C8" />
+    <SolidColorBrush x:Key="OverviewTextMutedBrush" Color="#8C8C8C" />
+
+    <LinearGradientBrush x:Key="ClaudeBarPrimaryBrush" StartPoint="0,0.5" EndPoint="1,0.5">
+        <GradientStop Color="#D95F1E" Offset="0" />
+        <GradientStop Color="#E47434" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="ClaudeBarSecondaryBrush" StartPoint="0,0.5" EndPoint="1,0.5">
+        <GradientStop Color="#8E4A27" Offset="0" />
+        <GradientStop Color="#A15A34" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="ClaudeIconBrush" Color="#FB923C" />
+
+    <LinearGradientBrush x:Key="CodexBarPrimaryBrush" StartPoint="0,0.5" EndPoint="1,0.5">
+        <GradientStop Color="#119168" Offset="0" />
+        <GradientStop Color="#1FA579" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="CodexBarSecondaryBrush" StartPoint="0,0.5" EndPoint="1,0.5">
+        <GradientStop Color="#216B57" Offset="0" />
+        <GradientStop Color="#2E7D67" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="CodexIconBrush" Color="#34D399" />
+
+    <LinearGradientBrush x:Key="CopilotBarPrimaryBrush" StartPoint="0,0.5" EndPoint="1,0.5">
+        <GradientStop Color="#7744D6" Offset="0" />
+        <GradientStop Color="#8A5CE0" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="CopilotBarSecondaryBrush" StartPoint="0,0.5" EndPoint="1,0.5">
+        <GradientStop Color="#513C87" Offset="0" />
+        <GradientStop Color="#624B9C" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="CopilotIconBrush" Color="#A78BFA" />
+
+    <LinearGradientBrush x:Key="CursorBarPrimaryBrush" StartPoint="0,0.5" EndPoint="1,0.5">
+        <GradientStop Color="#96A4B8" Offset="0" />
+        <GradientStop Color="#AEBACC" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="CursorBarSecondaryBrush" StartPoint="0,0.5" EndPoint="1,0.5">
+        <GradientStop Color="#525C6E" Offset="0" />
+        <GradientStop Color="#636E82" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="CursorIconBrush" Color="#E2E8F0" />
+
+    <LinearGradientBrush x:Key="AntigravityBarPrimaryBrush" StartPoint="0,0.5" EndPoint="1,0.5">
+        <GradientStop Color="#2D66DB" Offset="0" />
+        <GradientStop Color="#407AE6" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="AntigravityBarSecondaryBrush" StartPoint="0,0.5" EndPoint="1,0.5">
+        <GradientStop Color="#2E4E86" Offset="0" />
+        <GradientStop Color="#3E609B" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="AntigravityIconBrush" Color="#60A5FA" />
 </ResourceDictionary>
