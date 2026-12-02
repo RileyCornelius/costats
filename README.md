@@ -78,15 +78,6 @@ Details in [docs/ANTIGRAVITY.md](docs/ANTIGRAVITY.md).
 - Antigravity usage: the quota summary from the Antigravity app's local language server on `127.0.0.1`, falling back to `agy -p /usage --output-format json`, which uses agy's own sign-in. costats never reads the token. Antigravity cost: token counts from Antigravity's local conversation stores (including T3 Code's agy profile), priced at Google's Gemini API list rates.
 - Token + cost estimates: local JSONL logs from `~/.codex/sessions` and `~/.claude/projects`.
 
-## Insights Card CLI
-Generate a shareable Claude Code Insights card from your Claude Code usage report:
-
-```powershell
-npx costats ccinsights
-```
-
-See [docs/INSIGHTS.md](docs/INSIGHTS.md) for defaults, flags, and requirements.
-
 ## Build
 Requires a .NET SDK that supports `net10.0-windows`.
 Versioning is centralized via `src/Directory.Build.props` (`VersionPrefix` in `major.minor.patch` format).

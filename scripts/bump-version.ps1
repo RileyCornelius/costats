@@ -1,12 +1,6 @@
 <#
 .SYNOPSIS
-    Bumps the version number across all costats projects.
-
-.DESCRIPTION
-    Updates version in:
-      - src/Directory.Build.props  (the .NET single source of truth)
-      - tools/insights-cli/package.json  (npm package, optional)
-      - tools/insights-cli/package-lock.json (npm lockfile, optional)
+    Updates the costats version in src/Directory.Build.props.
 
 .PARAMETER Version
     Explicit version in major.minor.patch format (e.g. 1.2.3).
@@ -17,23 +11,16 @@
     Reads the current version from Directory.Build.props and increments accordingly.
     Cannot be combined with -Version.
 
-.PARAMETER IncludeCli
-    Also bump the insights-cli npm package to the same version. Default: false.
-
 .PARAMETER DryRun
     Show what would change without modifying any files.
 
 .EXAMPLE
     .\bump-version.ps1 -Version "1.2.0"
-    Sets all versions to 1.2.0.
+    Sets the version to 1.2.0.
 
 .EXAMPLE
     .\bump-version.ps1 -Bump patch
     Increments the patch version (e.g. 1.1.0 -> 1.1.1).
-
-.EXAMPLE
-    .\bump-version.ps1 -Bump minor -IncludeCli
-    Increments the minor version and also updates insights-cli.
 
 .EXAMPLE
     .\bump-version.ps1 -Bump patch -DryRun
@@ -44,7 +31,6 @@ param(
     [string]$Version = "",
     [ValidateSet("major", "minor", "patch")]
     [string]$Bump = "",
-    [switch]$IncludeCli,
     [switch]$DryRun
 )
 
@@ -53,8 +39,6 @@ $ErrorActionPreference = "Stop"
 # ── Paths ────────────────────────────────────────────────────────────
 $repoRoot       = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $buildPropsPath = Join-Path $repoRoot "src\Directory.Build.props"
-$pkgJsonPath    = Join-Path $repoRoot "tools\insights-cli\package.json"
-$pkgLockPath    = Join-Path $repoRoot "tools\insights-cli\package-lock.json"
 
 # ── Helpers ──────────────────────────────────────────────────────────
 function Get-CurrentVersion {
@@ -116,43 +100,11 @@ Write-Host ""
 Write-Host "${label}Bumping version: $oldVersion -> $newVersion" -ForegroundColor Cyan
 Write-Host ""
 
-# ── 1. Update Directory.Build.props ──────────────────────────────────
 Write-Host "${label}  Updating src/Directory.Build.props" -ForegroundColor White
 if (-not $DryRun) {
     $content = Get-Content -Path $buildPropsPath -Raw
     $content = $content -replace "(<VersionPrefix[^>]*>)$([regex]::Escape($oldVersion))(</VersionPrefix>)", "`${1}$newVersion`${2}"
     Set-Content -Path $buildPropsPath -Value $content -NoNewline
-}
-
-# ── 2. Update insights-cli package.json / package-lock.json ─────────
-if ($IncludeCli) {
-    # Read current CLI version before modifying
-    $cliOldVersion = $null
-    if (Test-Path $pkgJsonPath) {
-        $pkgContent = Get-Content -Path $pkgJsonPath -Raw
-        if ($pkgContent -match '"version"\s*:\s*"([^"]+)"') {
-            $cliOldVersion = $Matches[1]
-        }
-    }
-
-    if (Test-Path $pkgJsonPath) {
-        Write-Host "${label}  Updating tools/insights-cli/package.json ($cliOldVersion -> $newVersion)" -ForegroundColor White
-        if (-not $DryRun) {
-            $json = Get-Content -Path $pkgJsonPath -Raw
-            $json = $json -replace '("version"\s*:\s*")([^"]+)(")', "`${1}$newVersion`${3}"
-            Set-Content -Path $pkgJsonPath -Value $json -NoNewline
-        }
-    }
-    if ($cliOldVersion -and (Test-Path $pkgLockPath)) {
-        Write-Host "${label}  Updating tools/insights-cli/package-lock.json" -ForegroundColor White
-        if (-not $DryRun) {
-            $lock = Get-Content -Path $pkgLockPath -Raw
-            # Only replace the package's own version entries, not dependency versions
-            $cliOldEscaped = [regex]::Escape($cliOldVersion)
-            $lock = [regex]::Replace($lock, "(`"version`"\s*:\s*`")$cliOldEscaped(`")", "`${1}$newVersion`${2}")
-            Set-Content -Path $pkgLockPath -Value $lock -NoNewline
-        }
-    }
 }
 
 # ── Summary ──────────────────────────────────────────────────────────
@@ -161,10 +113,6 @@ Write-Host "${label}Done! Version is now $newVersion" -ForegroundColor Green
 Write-Host ""
 Write-Host "Files updated:" -ForegroundColor Gray
 Write-Host "  - src/Directory.Build.props" -ForegroundColor Gray
-if ($IncludeCli) {
-    Write-Host "  - tools/insights-cli/package.json" -ForegroundColor Gray
-    Write-Host "  - tools/insights-cli/package-lock.json" -ForegroundColor Gray
-}
 Write-Host ""
 Write-Host "Next steps:" -ForegroundColor Yellow
 Write-Host "  git add -A && git commit -m 'v$newVersion'" -ForegroundColor Gray
