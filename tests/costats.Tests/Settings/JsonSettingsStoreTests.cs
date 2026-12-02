@@ -31,6 +31,29 @@ public sealed class JsonSettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task SaveAsync_ThenLoadAsync_RoundTripsProviderOrder()
+    {
+        var store = new JsonSettingsStore(SettingsPath);
+
+        await store.SaveAsync(new AppSettings { ProviderOrder = ["cursor", "claude"] }, CancellationToken.None);
+        var loaded = await store.LoadAsync(CancellationToken.None);
+
+        Assert.Equal(["cursor", "claude"], loaded.ProviderOrder);
+    }
+
+    [Fact]
+    public async Task LoadAsync_FileWithoutProviderOrder_LeavesItNull()
+    {
+        Directory.CreateDirectory(_directory);
+        await File.WriteAllTextAsync(SettingsPath, """{ "refreshMinutes": 3, "claudeEnabled": true }""");
+
+        var loaded = await new JsonSettingsStore(SettingsPath).LoadAsync(CancellationToken.None);
+
+        Assert.Equal(3, loaded.RefreshMinutes);
+        Assert.Null(loaded.ProviderOrder);
+    }
+
+    [Fact]
     public async Task SaveAsync_OverlappingCalls_AllSucceedAndLastWins()
     {
         var store = new JsonSettingsStore(SettingsPath);

@@ -39,6 +39,7 @@ namespace costats.App
             _viewModel = viewModel;
             DataContext = viewModel;
             Width = viewModel.WidgetWidth;
+            ApplyTabOrder(viewModel.TabOrder);
             _backdropService = backdropService;
             _settingsWindow = settingsWindow;
             _taskbarPosition = taskbarPosition;
@@ -56,7 +57,8 @@ namespace costats.App
         {
             _isUserPositioned = false;
 
-            var height = ActualHeight > 0 ? ActualHeight : EstimatedWidgetHeight;
+            CardHost.Measure(new Size(Width, double.PositiveInfinity));
+            var height = CardHost.DesiredSize.Height > 0 ? CardHost.DesiredSize.Height : EstimatedWidgetHeight;
             var placement = _taskbarPosition.GetWidgetPlacement(Width, height, WidgetMargin);
             CardHost.IsTopAnchored = placement.IsTopAnchored;
 
@@ -89,6 +91,37 @@ namespace costats.App
                 Width = _viewModel.WidgetWidth;
                 CardHost.InvalidateMeasure();
             }
+
+            if (e.PropertyName == nameof(PulseViewModel.TabOrder))
+            {
+                ApplyTabOrder(_viewModel.TabOrder);
+            }
+        }
+
+        private void ApplyTabOrder(IReadOnlyList<string> order)
+        {
+            var tabs = ProviderTabBar.Children.OfType<FrameworkElement>()
+                .OrderBy(tab => IndexOf(order, tab.Tag as string))
+                .ToList();
+
+            ProviderTabBar.Children.Clear();
+            foreach (var tab in tabs)
+            {
+                ProviderTabBar.Children.Add(tab);
+            }
+        }
+
+        private static int IndexOf(IReadOnlyList<string> order, string? id)
+        {
+            for (var i = 0; i < order.Count; i++)
+            {
+                if (string.Equals(order[i], id, StringComparison.OrdinalIgnoreCase))
+                {
+                    return i;
+                }
+            }
+
+            return int.MaxValue;
         }
 
         private void OnSourceInitialized(object? sender, EventArgs e)

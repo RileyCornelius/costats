@@ -141,9 +141,10 @@ namespace costats.App
                     LogFireAndForget(StartListenerAsync(tray), "SingleInstanceListener");
 
                     // Stay in the tray on a login launch; show the widget for a manual launch.
+                    // Deferred so the new widget's bindings settle first; ShowWidget sizes it from them.
                     if (!_launchedAtLogin)
                     {
-                        tray.ShowWidget();
+                        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, tray.ShowWidget);
                     }
                 });
 

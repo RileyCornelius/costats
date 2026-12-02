@@ -120,13 +120,19 @@ namespace costats.App.Services
 
         public void ShowWidget()
         {
-            PositionWidget();
-
             var wasVisible = _widgetWindow.IsVisible;
 
             if (!wasVisible)
             {
+                // Pick the tab before positioning: the selected provider decides the widget's height.
+                _viewModel.SyncSettings();
                 _viewModel.SelectFirstAvailableTab();
+            }
+
+            PositionWidget();
+
+            if (!wasVisible)
+            {
                 _widgetWindow.Show();
             }
 

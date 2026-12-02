@@ -10,6 +10,9 @@ namespace costats.App
 {
     public partial class SettingsWindow : Window
     {
+        private Point? _dragStart;
+        private bool _justDragged;
+
         public SettingsWindow(SettingsViewModel viewModel)
         {
             InitializeComponent();
@@ -22,6 +25,7 @@ namespace costats.App
             MaxHeight = workArea.Height;
             if (!IsVisible)
             {
+                SizeToContent = SizeToContent.Height;
                 Show();
             }
 
@@ -33,7 +37,7 @@ namespace costats.App
 
         private void OnSizeChanged(object sender, SizeChangedEventArgs e)
         {
-            if (!IsVisible || e.NewSize.Height <= e.PreviousSize.Height)
+            if (!IsVisible || SizeToContent != SizeToContent.Height || e.NewSize.Height <= e.PreviousSize.Height)
             {
                 return;
             }
@@ -54,8 +58,103 @@ namespace costats.App
             }
         }
 
+        private void OnProviderHeadPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            _justDragged = false;
+            _dragStart = IsInsideButton(e.OriginalSource as DependencyObject, (DependencyObject)sender)
+                ? null
+                : e.GetPosition(this);
+        }
+
+        private void OnProviderHeadPreviewMouseMove(object sender, MouseEventArgs e)
+        {
+            if (_dragStart is not { } start || e.LeftButton != MouseButtonState.Pressed)
+            {
+                _dragStart = null;
+                return;
+            }
+
+            var offset = e.GetPosition(this) - start;
+            if (Math.Abs(offset.Y) < SystemParameters.MinimumVerticalDragDistance &&
+                Math.Abs(offset.X) < SystemParameters.MinimumHorizontalDragDistance)
+            {
+                return;
+            }
+
+            _dragStart = null;
+            if (sender is not FrameworkElement { DataContext: ProviderSettingItemViewModel provider })
+            {
+                return;
+            }
+
+            provider.IsDragging = true;
+            try
+            {
+                DragDrop.DoDragDrop((DependencyObject)sender, new DataObject(typeof(ProviderSettingItemViewModel), provider), DragDropEffects.Move);
+            }
+            finally
+            {
+                provider.IsDragging = false;
+                _justDragged = true;
+                ((SettingsViewModel)DataContext).CommitProviderOrder();
+            }
+        }
+
+        private void OnProviderListDragOver(object sender, DragEventArgs e)
+        {
+            e.Handled = true;
+            if (e.Data.GetData(typeof(ProviderSettingItemViewModel)) is not ProviderSettingItemViewModel dragged)
+            {
+                e.Effects = DragDropEffects.None;
+                return;
+            }
+
+            e.Effects = DragDropEffects.Move;
+            if (ContainerUnder(e.OriginalSource as DependencyObject) is not { DataContext: ProviderSettingItemViewModel target } container ||
+                target == dragged)
+            {
+                return;
+            }
+
+            var viewModel = (SettingsViewModel)DataContext;
+            var from = viewModel.Providers.IndexOf(dragged);
+            var to = viewModel.Providers.IndexOf(target);
+
+            // Swap only once the pointer passes the target's midpoint, so rows of different heights don't flip back and forth.
+            var y = e.GetPosition(container).Y;
+            var half = container.ActualHeight / 2;
+            if ((to > from && y >= half) || (to < from && y <= half))
+            {
+                viewModel.MoveProvider(dragged, to);
+            }
+        }
+
+        private void OnProviderListDrop(object sender, DragEventArgs e)
+        {
+            e.Handled = true;
+        }
+
+        private FrameworkElement? ContainerUnder(DependencyObject? source)
+        {
+            for (var node = source; node is not null && node != ProviderList; node = VisualTreeHelper.GetParent(node))
+            {
+                if (node is FrameworkElement element && ProviderList.ItemContainerGenerator.ItemFromContainer(element) != DependencyProperty.UnsetValue)
+                {
+                    return element;
+                }
+            }
+
+            return null;
+        }
+
         private void OnProviderHeadMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
         {
+            if (_justDragged)
+            {
+                _justDragged = false;
+                return;
+            }
+
             if (IsInsideButton(e.OriginalSource as DependencyObject, (DependencyObject)sender))
             {
                 return;
