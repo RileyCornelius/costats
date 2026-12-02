@@ -19,6 +19,7 @@ public sealed class PulseOrchestrator : BackgroundService, IPulseOrchestrator
     private readonly TimeSpan _providerWait;
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
     private readonly HashSet<string> _pendingProviders = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _refreshAfterPending = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _intervalLock = new();
 
     private TimeSpan _refreshInterval;
@@ -187,10 +188,12 @@ public sealed class PulseOrchestrator : BackgroundService, IPulseOrchestrator
 
         try
         {
+            bool refreshAgain;
             await _refreshGate.WaitAsync().ConfigureAwait(false);
             try
             {
                 _pendingProviders.Remove(providerId);
+                refreshAgain = _refreshAfterPending.Remove(providerId);
                 if (reading is not null && _settings.IsProviderEnabled(providerId))
                 {
                     var state = PublishProviderReading(providerId, reading);
@@ -200,6 +203,11 @@ public sealed class PulseOrchestrator : BackgroundService, IPulseOrchestrator
             finally
             {
                 _refreshGate.Release();
+            }
+
+            if (refreshAgain && !cancellationToken.IsCancellationRequested)
+            {
+                await RefreshProviderAsync(providerId, cancellationToken, waitIfBusy: true).ConfigureAwait(false);
             }
         }
         catch (ObjectDisposedException)
@@ -225,8 +233,19 @@ public sealed class PulseOrchestrator : BackgroundService, IPulseOrchestrator
 
         try
         {
-            if (!_settings.IsProviderEnabled(providerId) || _pendingProviders.Contains(providerId))
+            if (!_settings.IsProviderEnabled(providerId))
             {
+                return;
+            }
+
+            if (_pendingProviders.Contains(providerId))
+            {
+                // A requested check, such as after a token change, must not be lost behind one that started earlier.
+                if (waitIfBusy)
+                {
+                    _refreshAfterPending.Add(providerId);
+                }
+
                 return;
             }
 

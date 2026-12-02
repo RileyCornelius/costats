@@ -94,6 +94,47 @@ public sealed class PulseOrchestratorTests
         }
     }
 
+    [Fact]
+    public async Task ProviderRefresh_RequestedWhileReadIsPending_ReadsAgainAfterItCompletes()
+    {
+        var clock = new TestClock();
+        var stale = new ProviderReading(null, null, "Old token", clock.UtcNow, ReadingConfidence.High, ReadingSource.Api);
+        var fresh = stale with { StatusSummary = "New token" };
+        var pending = new TaskCompletionSource<ProviderReading>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<ProviderReading> response = Task.FromResult(stale);
+        var claude = new TestSource(ProviderCatalog.Claude, _ => response);
+        var writer = new RecordingSnapshotWriter();
+        var broadcaster = new PulseBroadcaster();
+        var observer = new RecordingObserver();
+        using var subscription = broadcaster.Subscribe(observer);
+        using var orchestrator = CreateOrchestrator([claude], clock, broadcaster, writer);
+
+        try
+        {
+            await orchestrator.RefreshOnceAsync(RefreshTrigger.Initial, CancellationToken.None);
+            response = pending.Task;
+            await orchestrator.RefreshProviderAsync("claude", CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+            await orchestrator.RefreshProviderAsync("claude", CancellationToken.None, waitIfBusy: true).WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(2, claude.ReadCount);
+
+            response = Task.FromResult(fresh);
+            pending.SetResult(stale);
+            var deadline = DateTime.UtcNow.AddSeconds(5);
+            while (!observer.States.Any(state => ReferenceEquals(state.Providers.GetValueOrDefault("claude"), fresh)) &&
+                   DateTime.UtcNow < deadline)
+            {
+                await Task.Delay(10);
+            }
+
+            Assert.Equal(3, claude.ReadCount);
+            Assert.Same(fresh, observer.States.Last().Providers["claude"]);
+        }
+        finally
+        {
+            pending.TrySetResult(stale);
+        }
+    }
+
     private static PulseOrchestrator CreateOrchestrator(
         IReadOnlyList<ISignalSource> sources, IClock clock, PulseBroadcaster broadcaster, RecordingSnapshotWriter writer) =>
         new(sources, new SourceSelector(NullLogger<SourceSelector>.Instance), clock, broadcaster, writer,
